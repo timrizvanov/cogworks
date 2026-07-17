@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A technical project story about Agentic AI Pattern, a declarative and framework-agnostic orchestration pattern for Python agents.">
+  <title>Agentic AI Pattern: Keep the Workflow, Change the Runtime</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #171812;
+      --surface: #202119;
+      --surface-raised: #292a20;
+      --ink: #f5f0df;
+      --muted-ink: #d3cbb7;
+      --quiet-ink: #afa894;
+      --copper: #d59a67;
+      --copper-deep: #9d623d;
+      --olive: #b6bd78;
+      --olive-deep: #77803f;
+      --rule: #504d3e;
+      --focus: #f0bd62;
+      --max-width: 74rem;
+      --content-width: 44rem;
+      --shadow: 0 0.65rem 1.2rem -0.9rem #050604;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--canvas);
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-width: 20rem;
+      background:
+        linear-gradient(120deg, transparent 0 65%, #222318 65% 65.3%, transparent 65.3%) top right / 14rem 14rem no-repeat,
+        var(--canvas);
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
+      line-height: 1.7;
+    }
+
+    a {
+      color: var(--olive);
+      text-decoration-thickness: 0.08em;
+      text-underline-offset: 0.17em;
+    }
+
+    a:hover {
+      color: var(--ink);
+    }
+
+    :focus-visible {
+      outline: 0.2rem solid var(--focus);
+      outline-offset: 0.25rem;
+    }
+
+    .skip-link {
+      position: absolute;
+      z-index: 10;
+      top: 0.75rem;
+      left: 0.75rem;
+      transform: translateY(-180%);
+      padding: 0.55rem 0.8rem;
+      background: var(--ink);
+      color: var(--canvas);
+      font-family: Arial, Helvetica, sans-serif;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    .site-header {
+      width: min(100% - 2.5rem, var(--max-width));
+      margin: 0 auto;
+      padding: 1.3rem 0 0;
+    }
+
+    .masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 1rem;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .project-name {
+      color: var(--ink);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    .issue-mark {
+      color: var(--quiet-ink);
+      font-size: 0.78rem;
+      text-align: right;
+    }
+
+    main {
+      width: min(100% - 2.5rem, var(--max-width));
+      margin: 0 auto;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
+      gap: clamp(2rem, 7vw, 7rem);
+      align-items: end;
+      padding: clamp(4rem, 10vw, 8rem) 0 clamp(3rem, 7vw, 5.75rem);
+    }
+
+    .hero-copy {
+      max-width: 53rem;
+      min-width: 0;
+    }
+
+    .kicker {
+      margin: 0 0 1.25rem;
+      color: var(--copper);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    h1,
+    h2,
+    h3 {
+      color: var(--ink);
+      font-weight: 400;
+      line-height: 1.04;
+    }
+
+    h1 {
+      max-width: 53rem;
+      margin: 0;
+      font-size: clamp(3.15rem, 9vw, 7.8rem);
+      letter-spacing: -0.055em;
+    }
+
+    .hero-deck {
+      max-width: 43rem;
+      margin: 2rem 0 0;
+      color: var(--muted-ink);
+      font-size: clamp(1.2rem, 1.04rem + 0.58vw, 1.55rem);
+      line-height: 1.48;
+    }
+
+    .motif {
+      position: relative;
+      aspect-ratio: 1;
+      width: min(100%, 13rem);
+      margin: 0 0 0 auto;
+      color: var(--olive);
+    }
+
+    .motif::before,
+    .motif::after,
+    .motif span::before,
+    .motif span::after {
+      position: absolute;
+      content: "";
+    }
+
+    .motif::before {
+      inset: 12% 12% 48% 48%;
+      border: 2px solid currentColor;
+      transform: rotate(45deg);
+    }
+
+    .motif::after {
+      right: 4%;
+      bottom: 4%;
+      left: 4%;
+      height: 1px;
+      background: var(--copper);
+      transform: rotate(-27deg);
+      transform-origin: right center;
+    }
+
+    .motif span::before {
+      top: 42%;
+      left: 3%;
+      width: 1.25rem;
+      height: 1.25rem;
+      border: 2px solid var(--copper);
+      border-radius: 50%;
+    }
+
+    .motif span::after {
+      right: 17%;
+      bottom: 24%;
+      width: 2.4rem;
+      height: 2.4rem;
+      background: var(--olive-deep);
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+
+    .article-layout {
+      display: grid;
+      grid-template-columns: minmax(0, var(--content-width)) minmax(12rem, 16rem);
+      justify-content: space-between;
+      gap: 3rem;
+      padding-bottom: clamp(4rem, 8vw, 7rem);
+    }
+
+    article {
+      min-width: 0;
+    }
+
+    .thesis {
+      margin: 0 0 clamp(3.5rem, 7vw, 5.5rem);
+      color: var(--ink);
+      font-size: clamp(1.5rem, 1.22rem + 1vw, 2.05rem);
+      line-height: 1.4;
+    }
+
+    section {
+      scroll-margin-top: 1.5rem;
+    }
+
+    section + section {
+      margin-top: clamp(4rem, 8vw, 6.5rem);
+    }
+
+    h2 {
+      margin: 0 0 1.3rem;
+      font-size: clamp(2.1rem, 1.64rem + 1.5vw, 3.2rem);
+      letter-spacing: -0.035em;
+    }
+
+    h3 {
+      margin: 2.1rem 0 0.7rem;
+      color: var(--olive);
+      font-size: 1.2rem;
+    }
+
+    p,
+    li {
+      overflow-wrap: anywhere;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    p + p {
+      margin-top: 1.2rem;
+    }
+
+    .plain-opening {
+      color: var(--muted-ink);
+      font-size: 1.18rem;
+    }
+
+    .process-map {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.55rem;
+      align-items: stretch;
+      margin: 2.2rem 0;
+      padding: 1.2rem;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .process-map > div {
+      display: grid;
+      align-content: space-between;
+      min-height: 7.5rem;
+      padding: 0.85rem;
+      background: var(--surface-raised);
+    }
+
+    .process-map > div:nth-child(odd) {
+      border-top: 3px solid var(--olive-deep);
+    }
+
+    .process-map > div:nth-child(even) {
+      border-top: 3px solid var(--copper-deep);
+    }
+
+    .map-number {
+      color: var(--quiet-ink);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .map-label {
+      color: var(--ink);
+      font-size: 0.92rem;
+      font-weight: 700;
+      line-height: 1.18;
+    }
+
+    .map-note {
+      margin-top: 0.5rem;
+      color: var(--muted-ink);
+      font-size: 0.8rem;
+      line-height: 1.35;
+    }
+
+    .callout {
+      margin: 2.1rem 0;
+      padding: 1.35rem 1.5rem 1.35rem 1.7rem;
+      border-left: 0.35rem solid var(--copper);
+      background: #24251c;
+      color: var(--muted-ink);
+      box-shadow: var(--shadow);
+    }
+
+    .callout strong {
+      color: var(--ink);
+    }
+
+    .capability-list {
+      display: grid;
+      gap: 0;
+      margin: 2rem 0 0;
+      padding: 0;
+      list-style: none;
+      border-top: 1px solid var(--rule);
+    }
+
+    .capability-list li {
+      display: grid;
+      grid-template-columns: 2.4rem minmax(0, 1fr);
+      gap: 1rem;
+      padding: 1.1rem 0;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .capability-list strong {
+      color: var(--ink);
+    }
+
+    .capability-list span:first-child {
+      color: var(--copper);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .capability-list p {
+      color: var(--muted-ink);
+    }
+
+    code {
+      padding: 0.08em 0.28em;
+      background: #303126;
+      color: var(--ink);
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: 0.85em;
+    }
+
+    .article-nav {
+      align-self: start;
+      position: sticky;
+      top: 1.5rem;
+      padding-top: 0.4rem;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .article-nav p {
+      margin: 0 0 0.8rem;
+      color: var(--quiet-ink);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .article-nav ol {
+      margin: 0;
+      padding-left: 1.2rem;
+    }
+
+    .article-nav li + li {
+      margin-top: 0.55rem;
+    }
+
+    .article-nav a {
+      color: var(--muted-ink);
+      font-size: 0.88rem;
+    }
+
+    .article-nav a:hover,
+    .article-nav a:focus-visible {
+      color: var(--olive);
+    }
+
+    .closing {
+      padding-top: 2rem;
+      border-top: 1px solid var(--rule);
+      color: var(--muted-ink);
+      font-size: 1.22rem;
+    }
+
+    .site-footer {
+      width: min(100% - 2.5rem, var(--max-width));
+      margin: 0 auto;
+      border-top: 1px solid var(--rule);
+      padding: 1.4rem 0 2rem;
+      color: var(--quiet-ink);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 0.82rem;
+    }
+
+    @media (max-width: 52rem) {
+      .hero,
+      .article-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .hero {
+        gap: 2.5rem;
+      }
+
+      .motif {
+        width: 9rem;
+        margin: 0;
+      }
+
+      .article-nav {
+        position: static;
+        order: -1;
+        padding: 1rem 0;
+        border-top: 1px solid var(--rule);
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .article-nav ol {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem 1.5rem;
+        padding-left: 1.1rem;
+      }
+
+      .article-nav li + li {
+        margin-top: 0;
+      }
+
+      .process-map {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .process-map > div {
+        min-height: 6.5rem;
+      }
+    }
+
+    @media (max-width: 32rem) {
+      .site-header,
+      main,
+      .site-footer {
+        width: min(100% - 1.5rem, var(--max-width));
+      }
+
+      .masthead {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .issue-mark {
+        text-align: left;
+      }
+
+      .process-map {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .capability-list li {
+        grid-template-columns: 2rem minmax(0, 1fr);
+        gap: 0.65rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (forced-colors: active) {
+      body {
+        background: Canvas;
+        color: CanvasText;
+      }
+
+      .process-map,
+      .process-map > div,
+      .callout,
+      code {
+        background: Canvas;
+        border: 1px solid CanvasText;
+        box-shadow: none;
+      }
+
+      a,
+      .project-name,
+      h1,
+      h2,
+      h3,
+      .map-label,
+      .capability-list strong {
+        color: LinkText;
+      }
+
+      .motif {
+        color: CanvasText;
+      }
+
+      .motif::after {
+        background: CanvasText;
+      }
+
+      .motif span::before {
+        border-color: CanvasText;
+      }
+
+      .motif span::after {
+        background: CanvasText;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="masthead">
+      <a class="project-name" href="#main-content">Agentic AI Pattern</a>
+      <span class="issue-mark">Project note · declarative orchestration</span>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="kicker">A project story</p>
+        <h1>Keep the workflow.<br>Change the runtime.</h1>
+        <p class="hero-deck">Define an agent workflow in YAML, compile it to a plan, and hand that plan to a runtime. Change the runtime later without touching the workflow.</p>
+      </div>
+      <div class="motif" aria-hidden="true"><span></span></div>
+    </header>
+
+    <div class="article-layout">
+      <article>
+        <p class="thesis">Most agent workflows are wired straight into one framework. The routing, the component wiring, and the runtime all live in the same code, so moving to a new application or a new runtime means untangling them first. Agentic AI Pattern splits that knot: you declare the workflow once, and the framework it runs on becomes a choice you make at the end instead of a decision baked into the code.</p>
+
+        <section id="the-idea" aria-labelledby="the-idea-heading">
+          <h2 id="the-idea-heading">The Idea</h2>
+          <p class="plain-opening">An agent workflow has two parts: the wiring, and the pieces plugged into it.</p>
+          <p>The wiring is the stages, decisions, conditions, and handoffs. The pieces are the agents, tools, and selectors specific to one application. Agentic AI Pattern puts each in its own file. A <em>pattern</em> holds the reusable routing skeleton in <code>pattern.yaml</code> and <code>workflow.yaml</code>. An <em>app</em> fills the slots in <code>app.yaml</code>.</p>
+          <p>Building a new agent means writing components that fit the declared slots, not editing orchestration code. Think of a circuit board and the chips on it: the board defines the paths, the chips supply the behavior, and swapping a chip leaves the board alone.</p>
+        </section>
+
+        <section id="how-it-works" aria-labelledby="how-it-works-heading">
+          <h2 id="how-it-works-heading">How It Works</h2>
+          <p class="plain-opening">Manifests go in, a plan comes out, and a runtime executes the plan.</p>
+          <p>The loader reads the app and pattern manifests. The engine resolves the declared components and the workflow structure into a Plan. That Plan is the handoff point: the in-process runtime runs it directly, and an optional LangGraph adapter runs the same Plan when you ask for it.</p>
+
+          <div class="process-map" aria-label="Manifest-to-runtime execution flow">
+            <div>
+              <span class="map-number">01</span>
+              <span class="map-label">Manifests</span>
+              <span class="map-note">App, pattern, and workflow declarations</span>
+            </div>
+            <div>
+              <span class="map-number">02</span>
+              <span class="map-label">Loader</span>
+              <span class="map-note">Reads declared components and contracts</span>
+            </div>
+            <div>
+              <span class="map-number">03</span>
+              <span class="map-label">Engine</span>
+              <span class="map-note">Assembles routing and component bindings</span>
+            </div>
+            <div>
+              <span class="map-number">04</span>
+              <span class="map-label">Plan</span>
+              <span class="map-note">Neutral representation of the workflow</span>
+            </div>
+            <div>
+              <span class="map-number">05</span>
+              <span class="map-label">Runtime</span>
+              <span class="map-note">In-process execution or LangGraph adapter</span>
+            </div>
+          </div>
+
+          <p>Ask for LangGraph and it isn't installed, and the run falls back to the in-process runtime. Either way, the Plan is the same object. The two runtimes still behave differently once they execute it, and the Plan does not pretend otherwise.</p>
+          <div class="callout">
+            <strong>One caveat on the boundary.</strong> The Plan is the interface an adapter reads. It makes new adapters possible to write, but it does not conjure them. Two runtimes work today: the in-process runtime and the LangGraph adapter with its fallback.
+          </div>
+        </section>
+
+        <section id="what-it-can-do-today" aria-labelledby="what-it-can-do-today-heading">
+          <h2 id="what-it-can-do-today-heading">What It Can Do Today</h2>
+          <p class="plain-opening">It runs end to end from the command line, and you can inspect a plan before running it.</p>
+          <ul class="capability-list">
+            <li>
+              <span>01</span>
+              <p><strong>Assemble and run a plan.</strong> The <code>agent-pattern</code> CLI accepts input through <code>--input</code> and can assemble the declared application into an executable plan.</p>
+            </li>
+            <li>
+              <span>02</span>
+              <p><strong>Provide a complete state.</strong> A full JSON state can be passed through <code>--state</code> when a workflow needs more than a single input value.</p>
+            </li>
+            <li>
+              <span>03</span>
+              <p><strong>Select LangGraph at bind time.</strong> Passing <code>--runtime langgraph</code> chooses the optional adapter. If LangGraph is unavailable, the project falls back to its in-process runtime.</p>
+            </li>
+            <li>
+              <span>04</span>
+              <p><strong>Inspect before running.</strong> Assemble-only mode exposes the compiled plan without executing it, which is useful when reviewing what the manifests describe.</p>
+            </li>
+            <li>
+              <span>05</span>
+              <p><strong>Declare contracts at the app boundary.</strong> Each app can define JSON Schema input and output contracts, and a documented component contract describes the single-component interface.</p>
+            </li>
+          </ul>
+          <p>That is the working feature set. There are no production deployments, users, or benchmarks behind it yet, so none are claimed here.</p>
+        </section>
+
+        <section id="why-this-structure-matters" aria-labelledby="why-this-structure-matters-heading">
+          <h2 id="why-this-structure-matters-heading">Why This Structure Matters</h2>
+          <p class="plain-opening">The payoff is a smaller blast radius for every change.</p>
+          <p>Change a component and the orchestration stays put. Switch runtimes and the app stays put. And because the Plan is a real artifact you can print and read, you can see what a workflow does without tracing framework-specific execution code.</p>
+          <p>The reuse comes from the pattern owning the stages and routing while each app just fills the slots. “Framework-agnostic” has a limit worth stating plainly: it means the runtimes share one Plan and one set of routing conditions, not that they run identically once execution starts.</p>
+        </section>
+
+        <section id="the-process-so-far" aria-labelledby="the-process-so-far-heading">
+          <h2 id="the-process-so-far-heading">The Process So Far</h2>
+          <p class="plain-opening">The milestone that matters is a working path from declarations to execution, with the Plan visible in the middle.</p>
+          <p>The repository has the manifest vocabulary, the loader, the engine, the execution path, condition evaluation, a tool registry, an in-process runtime, and a LangGraph adapter. An app template, a skeleton pattern, and schema plus component docs make the contracts easy to find.</p>
+          <p>The version is V.01, and it reads like one: a first cut that gets the whole path working before anything is polished. The shape is in place; the refinement comes next.</p>
+        </section>
+
+        <section id="whats-next" aria-labelledby="whats-next-heading">
+          <h2 id="whats-next-heading">What's Next</h2>
+          <p class="plain-opening">The Plan boundary is the room left for growth: new runtimes can slot in behind it without changing the app manifests or the pattern.</p>
+          <p>The obvious next adapter is a runtime like AWS AgentCore, reading the same Plan and reusing the condition evaluation already in place. That is a door the design leaves open, not a feature that ships today, and nothing here promises a date.</p>
+          <p>Before that, the work is unglamorous: keep the component contracts clear, keep the Plan inspectable, and only add a runtime when it can respect the same split between pattern, app, and execution.</p>
+        </section>
+
+        <section id="closing" aria-labelledby="closing-heading">
+          <h2 id="closing-heading">Where This Leaves You</h2>
+          <p class="closing">This is an early-stage pattern, not a finished platform, and it makes one bet: workflows are easier to reuse when their structure lives apart from the components and runtimes that carry it out. Testing that bet costs almost nothing. Open the template, assemble a plan, run it in process, and see whether your next workflow stays looser than your last.</p>
+        </section>
+      </article>
+
+      <nav class="article-nav" aria-label="On this page">
+        <p>On this page</p>
+        <ol>
+          <li><a href="#the-idea">The Idea</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="#what-it-can-do-today">What It Can Do Today</a></li>
+          <li><a href="#why-this-structure-matters">Why This Structure Matters</a></li>
+          <li><a href="#the-process-so-far">The Process So Far</a></li>
+          <li><a href="#whats-next">What's Next</a></li>
+          <li><a href="#closing">Closing</a></li>
+        </ol>
+      </nav>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Built as a standalone project note. No external fonts, scripts, images, or claims beyond the supplied project material.</p>
+  </footer>
+</body>
+</html>

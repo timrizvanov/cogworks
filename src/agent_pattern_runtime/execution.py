@@ -1,0 +1,84 @@
+"""execution.py — the default, framework-agnostic in-process executor.
+
+This runs a Plan (from engine.py) with plain Python: no external orchestration
+framework required. It exists so the pattern is usable *before* you opt into
+LangGraph, and so tests can run without heavy dependencies.
+
+The executor walks nodes starting at `plan.entry`, applies each bound
+component's state patch, and follows the first matching edge. Selector nodes
+choose the next branch via a conditional edge.
+
+STUB: the walk loop is sketched; condition evaluation is a documented TODO.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .conditions import evaluate
+from .engine import Plan
+from .tool_registry import ToolRegistry
+
+
+class InProcessRuntime:
+    """A minimal state-machine executor for a Plan."""
+
+    def __init__(self, plan: Plan, registry: ToolRegistry, max_steps: int = 100) -> None:
+        self.plan = plan
+        self.registry = registry
+        self.max_steps = max_steps
+
+    def _next_node(self, current: str, state: dict[str, Any]) -> str | None:
+        """Return the id of the next node, or None to stop.
+
+        Conditional edges are evaluated in declaration order; the first edge
+        whose condition is truthy wins. An unconditional edge (condition is
+        None) always matches and acts as the default/fallthrough.
+        """
+        fallback: str | None = None
+        for edge in self.plan.edges:
+            if edge.source != current:
+                continue
+            if edge.condition is None:
+                # Remember as default, but let conditional edges take priority
+                # if they were declared before it.
+                if fallback is None:
+                    fallback = edge.target
+                continue
+            if evaluate(edge.condition, state):
+                return edge.target
+        return fallback
+
+    def run(self, state: dict[str, Any], config: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Execute the plan and return the final state.
+
+        Args:
+            state: initial state (should satisfy input.schema.json).
+            config: per-run configuration passed to every component.
+        """
+        config = config or {}
+        current: str | None = self.plan.entry
+        steps = 0
+
+        while current is not None and steps < self.max_steps:
+            steps += 1
+            node = self.plan.nodes.get(current)
+            if node is None:
+                raise KeyError(f"Plan references unknown node '{current}'")
+
+            if self.registry.has(node.component_id):
+                component = self.registry.get(node.component_id)
+                patch = component(state, {**config, **node.config})
+                if patch:
+                    state.update(patch)
+            else:
+                # Scaffold behavior: record that we would have run this node.
+                state.setdefault("_trace", []).append(
+                    {"node": node.id, "component": node.component_id, "status": "stub"}
+                )
+
+            if current in self.plan.terminals:
+                break
+            current = self._next_node(current, state)
+
+        return state

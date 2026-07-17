@@ -1,0 +1,47 @@
+# pattern.yaml — the REUSABLE skeleton.
+#
+# A pattern defines the *shape* of an orchestration without committing to any
+# concrete agent, tool, or prompt. Apps fill the `slots` below via app.yaml.
+# This is what makes the pattern plug-and-play: swap the slot fills, keep the
+# shape.
+
+id: skeleton-pattern
+name: Skeleton Pattern
+version: 5.0.0
+contracts_version: metadata/v5
+
+description: >
+  A minimal reusable orchestration: an optional planning/selector stage routes
+  work to one or more task stages, then a finalize stage produces the output.
+  Everything specific (which agent, which tools, which prompt) is a slot.
+
+# Slots are the plug points. app.yaml MUST provide a `fills` entry for each
+# slot marked required: true.
+slots:
+  - id: selector
+    kind: selector
+    required: false
+    description: Chooses which task branch to run next (dynamic routing).
+  - id: task
+    kind: task
+    required: true
+    description: The main unit of work (an agent or a tool).
+  - id: finalize
+    kind: task
+    required: true
+    description: Shapes the final result to match output.schema.json.
+
+# Conditional edges express the dynamic-routing shape. Conditions are
+# expressions evaluated against the run state (resolved by the runtime).
+conditional_edges:
+  - from: selector
+    branches:
+      - when: "state.route == 'task'"
+        to: task
+      - when: "state.route == 'finalize'"
+        to: finalize
+
+# Which runtimes this pattern is known to compile onto.
+supported_runtimes:
+  - inprocess
+  - langgraph

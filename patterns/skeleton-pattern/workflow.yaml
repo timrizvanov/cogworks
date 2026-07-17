@@ -1,0 +1,31 @@
+# workflow.yaml — the concrete stage graph for skeleton-pattern.
+#
+# The workflow lists the stages (nodes) and edges. Each stage binds to a
+# `component` id which is resolved at runtime against the ToolRegistry. Stage
+# ids line up with the pattern's slot ids so app.yaml can fill them.
+
+id: skeleton-workflow
+pattern: skeleton-pattern
+
+entry: selector
+
+stages:
+  - id: selector
+    kind: selector
+    component: pattern.selector      # dynamic router; overridable in app.yaml
+    config:
+      default_route: task
+
+  - id: task
+    kind: task
+    component: pattern.task          # filled by app.yaml -> real agent/tool
+
+  - id: finalize
+    kind: terminal
+    component: pattern.finalize      # filled by app.yaml -> output shaper
+
+# Unconditional edges. Conditional routing lives in pattern.conditional_edges
+# and is applied by selector stages.
+edges:
+  - from: task
+    to: finalize
