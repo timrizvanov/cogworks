@@ -50,6 +50,34 @@ langgraph.json                # LangGraph CLI config
 pyproject.toml / requirements.txt
 ```
 
+### Why `langgraph.json` sits at the repository root
+
+`langgraph.json` is **not** part of the framework-agnostic core, and its
+presence at the root is not a sign that the pattern is tied to LangGraph. It is
+the **deployment descriptor required by the LangGraph CLI / LangGraph Platform**
+(`langgraph dev`, `langgraph build`, LangGraph Cloud). Like `pyproject.toml`,
+`package.json`, or a `Dockerfile`, that tool discovers its config by looking in
+the project root, so the file has to live there — it is a tool-mandated entry
+point, not architecture.
+
+It stays deliberately thin: it only declares which graph to expose, its
+dependencies, env file, and Python version, and it delegates all real
+orchestration to the app's `graph.py` factory. The pattern remains
+runtime-neutral:
+
+- The **framework-agnostic core** (`engine.py`, `execution.py`, the neutral
+  `Plan`) never imports LangGraph.
+- The **LangGraph binding** you edit lives with each app under
+  `runtimes/langgraph.yaml`, not at the root.
+- LangGraph is an **optional extra** in `pyproject.toml`; the engine runs fully
+  without it.
+
+The convention is therefore: each runtime's *tool-mandated* entry file lives at
+the root because that runtime's tooling demands it, while each runtime's
+*pattern-side binding* lives under `apps/<app>/runtimes/<runtime>.yaml`. When
+another runtime is added (e.g. AWS AgentCore), its own root descriptor would sit
+alongside `langgraph.json` under the same rule.
+
 ## Architecture at a glance
 
 ```
