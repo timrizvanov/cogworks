@@ -90,7 +90,19 @@ class LangGraphRuntime:
         # Unregistered component: no-op that records a stub trace.
         def _stub(state: dict[str, Any]) -> dict[str, Any]:
             trace = list(state.get("_trace", []))
-            trace.append({"node": node.id, "component": node.component_id, "status": "stub"})
+            clean_state = {k: v for k, v in state.items() if k != "_trace"}
+            trace.append(
+                {
+                    "node": node.id,
+                    "component": node.component_id,
+                    "kind": node.kind,
+                    "inputs": {"state": clean_state, "config": dict(node.config)},
+                    "outputs": {},
+                    "tokens": {},
+                    "latency_ms": 0.0,
+                    "failure": {"type": "MissingComponent", "message": "stub"},
+                }
+            )
             return {"_trace": trace}
 
         return _stub

@@ -20,6 +20,10 @@ stages:
     kind: task
     component: pattern.task          # filled by app.yaml -> real agent/tool
 
+  - id: evaluator
+    kind: evaluator
+    component: pattern.evaluator     # filled by app.yaml -> scoring component
+
   - id: finalize
     kind: terminal
     component: pattern.finalize      # filled by app.yaml -> output shaper
@@ -28,4 +32,6 @@ stages:
 # and is applied by selector stages.
 edges:
   - from: task
+    to: evaluator
+  - from: evaluator
     to: finalize

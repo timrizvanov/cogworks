@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_pattern_runtime.engine import assemble
+from agent_pattern_runtime.model_provider import resolve_model_client
 from agent_pattern_runtime.tool_registry import ToolRegistry
 
 # Resolve folders relative to this file so the app is location-independent.
@@ -32,25 +33,61 @@ def pattern_selector(state: dict[str, Any], config: dict[str, Any]) -> dict[str,
 
 
 def template_agent(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
-    """Task stage (agent). STUB: echo the input as a draft result."""
-    draft = f"[template-agent] processed: {state.get('input', '')}"
-    return {"draft": draft}
+    """Task stage (agent) using declarative model binding from agent manifest."""
+    manifest = config.get("_component", {}).get("manifest", {})
+    prompt = str(config.get("prompt") or manifest.get("prompt") or "")
+    strategy = manifest.get("strategy") if isinstance(manifest.get("strategy"), dict) else {}
+    output_prefix = str(config.get("output_prefix") or strategy.get("output_prefix") or "")
+    model_decl = config.get("model") or manifest.get("model") or {}
+    user_input = str(state.get("input", ""))
+
+    client = resolve_model_client(model_decl)
+    result = client.generate(system_prompt=prompt, user_input=user_input)
+    draft = f"{output_prefix}{result.text}"
+
+    return {
+        "draft": draft,
+        "model": {
+            "provider": client.spec.provider,
+            "name": client.spec.name,
+        },
+        "usage": result.usage,
+    }
 
 
 def template_tool(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
     """Finalize stage (tool). STUB: promote draft to the final result."""
-    return {"result": state.get("draft", state.get("input", ""))}
+    result = state.get("draft", state.get("input", ""))
+    patch: dict[str, Any] = {"result": result}
+    if "score" in state:
+        patch["score"] = state["score"]
+    return patch
+
+
+def template_evaluator(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+    """Evaluator stage producing a structured optimization metric."""
+    manifest = config.get("_component", {}).get("manifest", {})
+    strategy = manifest.get("strategy") if isinstance(manifest.get("strategy"), dict) else {}
+    candidate = str(state.get("draft") or state.get("result") or "")
+    mode = str(config.get("mode") or strategy.get("mode") or "non_empty")
+    threshold = float(config.get("pass_threshold") or strategy.get("pass_threshold") or 0.5)
+
+    if mode == "non_empty":
+        non_empty = 1.0 if candidate.strip() else 0.0
+    else:
+        non_empty = 0.0
+
+    metric = {
+        "overall": non_empty,
+        "dimensions": {"non_empty": non_empty},
+        "passed": non_empty >= threshold,
+    }
+    return {"score": metric}
 
 
 def build_registry() -> ToolRegistry:
-    """Register this app's components under the ids used in the manifests."""
-    registry = ToolRegistry()
-    registry.register("pattern.selector", pattern_selector)
-    registry.register("pattern.task", template_agent)
-    registry.register("agent.template", template_agent)
-    registry.register("pattern.finalize", template_tool)
-    registry.register("tool.template", template_tool)
-    return registry
+    """Return an app-local registry; manifests provide component bindings."""
+    return ToolRegistry()
 
 
 # --- Graph factory ----------------------------------------------------------

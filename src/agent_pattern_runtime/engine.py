@@ -29,7 +29,7 @@ class Node:
 
     id: str
     component_id: str
-    kind: str = "task"  # task | selector | terminal
+    kind: str = "task"  # task | evaluator | selector | terminal
     config: dict[str, Any] = field(default_factory=dict)
 
 
@@ -70,11 +70,18 @@ def build_plan(loaded: LoadedPattern, registry: ToolRegistry) -> Plan:
 
     for stage in loaded.workflow.get("stages", []):
         stage_id = stage["id"]
+        component_id = fills.get(stage_id, stage.get("component", stage_id))
+        stage_config = stage.get("config", {})
+        trace_config = {
+            "_trace_node": stage_id,
+            "_trace_component": component_id,
+            "_trace_kind": stage.get("kind", "task"),
+        }
         node = Node(
             id=stage_id,
-            component_id=fills.get(stage_id, stage.get("component", stage_id)),
+            component_id=component_id,
             kind=stage.get("kind", "task"),
-            config=stage.get("config", {}),
+            config={**trace_config, **stage_config},
         )
         plan.nodes[node.id] = node
         if node.kind == "terminal":

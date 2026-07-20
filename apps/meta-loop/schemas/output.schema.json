@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "result": { "type": "string" },
+    "winner": {
+      "type": "object",
+      "properties": {
+        "iteration": { "type": "integer" },
+        "fills": { "type": "object" },
+        "stage_configs": { "type": "object" },
+        "prompt_manifests": { "type": "object" },
+        "score": { "type": "number" }
+      },
+      "required": ["iteration", "fills", "stage_configs", "prompt_manifests", "score"]
+    }
+  },
+  "required": ["result", "winner"]
+}

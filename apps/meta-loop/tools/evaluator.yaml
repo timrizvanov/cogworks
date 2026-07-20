@@ -1,0 +1,7 @@
+id: evaluator.meta
+name: Meta Evaluator
+kind: evaluator
+entrypoint: graph.py:meta_evaluator
+
+strategy:
+  pass_threshold: 0.6

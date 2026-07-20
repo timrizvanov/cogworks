@@ -31,6 +31,7 @@ runtimes.
 | Kind       | Slot/stage `kind` | Role                                            |
 |------------|-------------------|-------------------------------------------------|
 | `task`     | `task`            | Do work (an agent or tool).                     |
+| `evaluator`| `evaluator`       | Emit structured optimization metrics.           |
 | `selector` | `selector`        | Choose the next branch (dynamic routing).       |
 | `terminal` | `terminal`        | Final stage; its output is the run result.      |
 

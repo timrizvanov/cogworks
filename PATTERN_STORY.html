@@ -578,7 +578,7 @@
           <h2 id="the-idea-heading">The Idea</h2>
           <p class="plain-opening">An agent workflow has two parts: the wiring, and the pieces plugged into it.</p>
           <p>The wiring is the stages, decisions, conditions, and handoffs. The pieces are the agents, tools, and selectors specific to one application. Agentic AI Pattern puts each in its own file. A <em>pattern</em> holds the reusable routing skeleton in <code>pattern.yaml</code> and <code>workflow.yaml</code>. An <em>app</em> fills the slots in <code>app.yaml</code>.</p>
-          <p>Building a new agent means writing components that fit the declared slots, not editing orchestration code. Think of a circuit board and the chips on it: the board defines the paths, the chips supply the behavior, and swapping a chip leaves the board alone.</p>
+          <p>Building a new agent means filling YAML slots with components that fit the declared shape, not rewriting orchestration code. Think of a circuit board and the chips on it: the board defines the paths, the chips supply the behavior, and swapping a chip leaves the board alone.</p>
         </section>
 
         <section id="how-it-works" aria-labelledby="how-it-works-heading">
@@ -609,15 +609,39 @@
             </div>
             <div>
               <span class="map-number">05</span>
-              <span class="map-label">Runtime</span>
-              <span class="map-note">In-process execution or LangGraph adapter</span>
+              <span class="map-label">Two runtimes</span>
+              <span class="map-note">In-process by default, or an optional LangGraph adapter</span>
             </div>
           </div>
 
-          <p>Ask for LangGraph and it isn't installed, and the run falls back to the in-process runtime. Either way, the Plan is the same object. The two runtimes still behave differently once they execute it, and the Plan does not pretend otherwise.</p>
+          <p>The route is deliberately plain: loader to engine to Plan, then one of two runtime paths. The in-process executor in <code>execution.py</code> has no orchestration dependency. The adapter in <code>langgraph_runtime.py</code> is optional. Ask for LangGraph when it is unavailable and the project falls back to the in-process runtime. Either way, the Plan is the same object. The two runtimes still behave differently once they execute it, and the Plan does not pretend otherwise.</p>
           <div class="callout">
-            <strong>One caveat on the boundary.</strong> The Plan is the interface an adapter reads. It makes new adapters possible to write, but it does not conjure them. Two runtimes work today: the in-process runtime and the LangGraph adapter with its fallback.
+            <strong>One caveat on the boundary.</strong> The Plan is the interface an adapter reads. It makes new adapters possible to write, but it does not conjure them. Two runtimes work today: the in-process runtime and the LangGraph adapter with its fallback. The root <code>langgraph.json</code> is a LangGraph CLI deployment descriptor, not a requirement to use LangGraph or evidence that the engine is tied to it.
           </div>
+        </section>
+
+        <section id="the-pattern-spectrum" aria-labelledby="the-pattern-spectrum-heading">
+          <h2 id="the-pattern-spectrum-heading">One Shape, Four Moves</h2>
+          <p class="plain-opening">The included patterns are a spectrum of routing ideas, all expressed through the same manifests and neutral Plan.</p>
+          <ul class="capability-list">
+            <li>
+              <span>01</span>
+              <p><strong>Skeleton: route a task.</strong> <code>skeleton-pattern</code> is the smallest shape. Its optional selector routes to <code>task</code>, then the workflow reaches <code>finalize</code>. The other patterns are variations on this arrangement.</p>
+            </li>
+            <li>
+              <span>02</span>
+              <p><strong>Best of N: select the strongest sample.</strong> <code>best-of-n-pattern</code> loops through candidate generation and evaluation. Its selector decides whether to sample again or finalize; the evaluator scores candidates, and finalization selects and formats the best one. It mirrors the broad best-of-N technique: generate several options, score them, keep the top result.</p>
+            </li>
+            <li>
+              <span>03</span>
+              <p><strong>Self-consistency: aggregate toward agreement.</strong> <code>self-consistency-pattern</code> also produces independent samples, but it is not a score-and-pick loop. Its final stage aggregates consistency signals into a consensus answer.</p>
+            </li>
+            <li>
+              <span>04</span>
+              <p><strong>Retry with critique: iterate with feedback.</strong> <code>retry-with-critique-pattern</code> runs a task, sends the attempt to a critique stage, and routes back for another attempt when the selector chooses <code>retry</code> rather than <code>finalize</code>. It is a reflection and self-correction loop expressed as routing.</p>
+            </li>
+          </ul>
+          <p>These names describe reusable orchestration shapes. They do not claim benchmark-validated reproductions of the research techniques that inspired them.</p>
         </section>
 
         <section id="what-it-can-do-today" aria-labelledby="what-it-can-do-today-heading">
@@ -644,6 +668,10 @@
               <span>05</span>
               <p><strong>Declare contracts at the app boundary.</strong> Each app can define JSON Schema input and output contracts, and a documented component contract describes the single-component interface.</p>
             </li>
+            <li>
+              <span>06</span>
+              <p><strong>Resolve model declarations conservatively.</strong> OpenAI is the only implemented live provider, and only when its SDK and <code>OPENAI_API_KEY</code> are present. Other provider names in manifests take deterministic mock or unavailable paths rather than becoming implied integrations.</p>
+            </li>
           </ul>
           <p>That is the working feature set. There are no production deployments, users, or benchmarks behind it yet, so none are claimed here.</p>
         </section>
@@ -655,10 +683,17 @@
           <p>The reuse comes from the pattern owning the stages and routing while each app just fills the slots. “Framework-agnostic” has a limit worth stating plainly: it means the runtimes share one Plan and one set of routing conditions, not that they run identically once execution starts.</p>
         </section>
 
+        <section id="the-meta-loop" aria-labelledby="the-meta-loop-heading">
+          <h2 id="the-meta-loop-heading">A Harness, Not an Agent</h2>
+          <p class="plain-opening">The meta-loop app is build and development tooling for manifest experiments, not an autonomous reasoning system.</p>
+          <p><code>apps/meta-loop</code> uses the best-of-N shape to construct candidate manifest patches across a fixed number of runs. It rotates declared task, evaluator, and finalize fills; changes stage settings such as output prefixes; and records prompt-manifest variants for each iteration.</p>
+          <p>Its selector, constructor, evaluator, and finalizer are deterministic Python functions. Scores rise by a scripted iteration rule and the winner is selected by that rule. The example shows that manifests can be programmatically tuned and compared; it does not present emergent behavior, self-modifying autonomy, or evidence of self-improving AI.</p>
+        </section>
+
         <section id="the-process-so-far" aria-labelledby="the-process-so-far-heading">
           <h2 id="the-process-so-far-heading">The Process So Far</h2>
           <p class="plain-opening">The milestone that matters is a working path from declarations to execution, with the Plan visible in the middle.</p>
-          <p>The repository has the manifest vocabulary, the loader, the engine, the execution path, condition evaluation, a tool registry, an in-process runtime, and a LangGraph adapter. An app template, a skeleton pattern, and schema plus component docs make the contracts easy to find.</p>
+          <p>The repository has the manifest vocabulary, the loader, the engine, the execution path, condition evaluation, a tool registry, an in-process runtime, and a LangGraph adapter. It also has sibling patterns for best-of-N selection, self-consistency aggregation, critique-based retry, and a deterministic manifest-mutation harness. An app template, schema files, and component docs make the contracts easy to find.</p>
           <p>The version is V.01, and it reads like one: a first cut that gets the whole path working before anything is polished. The shape is in place; the refinement comes next.</p>
         </section>
 
@@ -680,8 +715,10 @@
         <ol>
           <li><a href="#the-idea">The Idea</a></li>
           <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="#the-pattern-spectrum">One Shape, Four Moves</a></li>
           <li><a href="#what-it-can-do-today">What It Can Do Today</a></li>
           <li><a href="#why-this-structure-matters">Why This Structure Matters</a></li>
+          <li><a href="#the-meta-loop">A Harness, Not an Agent</a></li>
           <li><a href="#the-process-so-far">The Process So Far</a></li>
           <li><a href="#whats-next">What's Next</a></li>
           <li><a href="#closing">Closing</a></li>

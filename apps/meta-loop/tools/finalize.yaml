@@ -1,0 +1,4 @@
+id: finalize.meta
+name: Meta Finalize
+kind: tool
+entrypoint: graph.py:meta_finalize

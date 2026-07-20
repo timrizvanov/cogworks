@@ -31,6 +31,18 @@ def passthrough(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]
     return {}
 
 
+def default_evaluator(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+    """Emit a minimal structured metric distinct from schema validity."""
+    candidate = str(state.get("draft") or state.get("result") or "")
+    non_empty = 1.0 if candidate.strip() else 0.0
+    metric = {
+        "overall": non_empty,
+        "dimensions": {"non_empty": non_empty},
+        "passed": non_empty >= 0.5,
+    }
+    return {"score": metric}
+
+
 def default_finalize(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
     """Produce `result` from the best available field in state.
 
@@ -46,6 +58,7 @@ def default_finalize(state: dict[str, Any], config: dict[str, Any]) -> dict[str,
 DEFAULTS = {
     "pattern.selector": default_selector,
     "pattern.task": passthrough,
+    "pattern.evaluator": default_evaluator,
     "pattern.finalize": default_finalize,
 }
 

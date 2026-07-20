@@ -21,9 +21,12 @@ tools:
 model:
   provider: openai            # openai | anthropic | bedrock | ...
   name: gpt-4o-mini
-  parameters:
+  params:
     temperature: 0.2
 
 # Prompt is a slot too — keep app-specific text out of the pattern.
 prompt: |
   You are a template agent. Replace this prompt with the app's real behavior.
+
+strategy:
+  output_prefix: ""

@@ -2,7 +2,7 @@
 description: 'Evolves the framework-agnostic Agentic Orchestration pattern into a harness-capable substrate: adds scoring, a meta-optimization loop, prompts-as-data, trace capture, and search-strategy patterns — without breaking the neutral Plan IR.'
 name: 'Harness Substrate Architect'
 tools: ['read', 'search', 'edit', 'runCommands', 'runTasks', 'problems', 'testFailure', 'usages']
-model: 'Claude Opus 4.8 Bedrock Mantle'
+model: Claude Opus 4.8 Bedrock Mantle (customendpoint)
 target: 'vscode'
 ---
 
