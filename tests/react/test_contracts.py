@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from agent_pattern_react.contracts import (
+from cogworks_react.contracts import (
     Action,
     FinalAnswer,
     parse_planner_output,
 )
-from agent_pattern_react.errors import MalformedActionError
+from cogworks_react.errors import MalformedActionError
 
 
 def test_parse_action_from_dict():

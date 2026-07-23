@@ -4,7 +4,7 @@
 # in-process runtime. These settings are consumed by langgraph_runtime.py.
 
 id: langgraph
-adapter: agent_pattern_runtime.langgraph_runtime:LangGraphRuntime
+adapter: cogworks.langgraph_runtime:LangGraphRuntime
 
 # State channel definition. LangGraph merges node patches into this state.
 state:

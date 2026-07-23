@@ -185,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     """CLI entry point (see pyproject [project.scripts])."""
     import json
 
-    parser = argparse.ArgumentParser(prog="agent-pattern", description=__doc__)
+    parser = argparse.ArgumentParser(prog="cogworks", description=__doc__)
     parser.add_argument("--app", default="apps/app-template", help="app manifest folder")
     parser.add_argument(
         "--pattern", default="patterns/skeleton-pattern", help="pattern folder"

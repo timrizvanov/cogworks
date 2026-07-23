@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_pattern_runtime.engine import assemble_with_registry
-from agent_pattern_runtime.execution import InProcessRuntime
+from cogworks.engine import assemble_with_registry
+from cogworks.execution import InProcessRuntime
 
 _ROOT = Path(__file__).resolve().parents[2]
 _APP_DIR = _ROOT / "apps" / "react-agent-example"
@@ -53,10 +53,10 @@ def test_loop_records_action_and_observation_messages():
 
 def test_iteration_cap_forces_termination():
     """A planner that never finishes still terminates at the cap."""
-    from agent_pattern_react import register_react_components
-    from agent_pattern_react.contracts import Action
-    from agent_pattern_react.planner import react_planner
-    from agent_pattern_runtime.tool_registry import ToolRegistry
+    from cogworks_react import register_react_components
+    from cogworks_react.contracts import Action
+    from cogworks_react.planner import react_planner
+    from cogworks.tool_registry import ToolRegistry
 
     registry = ToolRegistry()
     register_react_components(registry, allowed=["text.echo"])
@@ -76,12 +76,12 @@ def test_iteration_cap_forces_termination():
 
 
 def test_langgraph_loop_matches_inprocess_if_available():
-    from agent_pattern_runtime.langgraph_runtime import is_available
+    from cogworks.langgraph_runtime import is_available
 
     if not is_available():
         pytest.skip("langgraph not installed")
 
-    from agent_pattern_runtime.langgraph_runtime import LangGraphRuntime
+    from cogworks.langgraph_runtime import LangGraphRuntime
 
     graph = _load_graph_module()
     registry = graph.build_registry()

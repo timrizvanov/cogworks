@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable
 
-from agent_pattern_runtime.tool_registry import ToolRegistry
+from cogworks.tool_registry import ToolRegistry
 
 from .contracts import Action, Observation
 from .errors import ToolArgumentError, ToolExecutionError, UnknownToolError

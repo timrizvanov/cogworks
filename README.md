@@ -1,9 +1,9 @@
-# Agentic Orchestration — V.01 Pattern
+# cogworks — V.01
 
-A **framework-agnostic, plug-and-play** agentic orchestration pattern. Assemble
-an agent workflow by *adding and removing components* through declarative
-manifests — the runtime never changes. Runs standalone (in-process) or on
-**LangGraph** as one runtime, chosen at bind time.
+**cogworks** is a **framework-agnostic, plug-and-play** agentic orchestration
+pattern. Assemble an agent workflow by *adding and removing components* (cogs)
+through declarative manifests — the runtime never changes. Runs standalone
+(in-process) or on **LangGraph** as one runtime, chosen at bind time.
 
 - **Version:** V.01
 - **Contracts:** `metadata/v5`
@@ -45,14 +45,14 @@ patterns/
   retry-with-critique-pattern/# retry after critique, or finalize
   self-consistency-pattern/   # independent samples aggregated to consensus
   react-agent-pattern/        # reason -> act -> observe loop
-src/agent_pattern_runtime/    # the runtime (framework-agnostic core)
+src/cogworks/                 # the runtime (framework-agnostic core)
   loader.py                   # read/merge manifests
   model_provider.py           # model manifest normalization and lazy clients
   tool_registry.py            # register/lookup components (plug points + traces)
   engine.py                   # manifests -> neutral Plan (+ CLI)
   execution.py                # default in-process executor
   langgraph_runtime.py        # optional LangGraph adapter
-src/agent_pattern_react/      # OPTIONAL ReAct layer (built on the neutral core)
+src/cogworks_react/           # OPTIONAL ReAct layer (built on the neutral core)
   contracts.py                # Action / Observation / FinalAnswer + parsing
   state.py                    # ReAct state keys + record helpers
   planner.py                  # the "reason" component
@@ -112,16 +112,16 @@ pip install -e .              # core only (in-process runtime)
 pip install -e ".[langgraph]" # add the optional LangGraph adapter
 
 # Run the template app end to end (in-process runtime):
-agent-pattern --input "hello pattern"
+cogworks --input "hello pattern"
 
 # Provide full initial state as JSON (drives selector routing):
-agent-pattern --state '{"input":"skip","route":"finalize"}'
+cogworks --state '{"input":"skip","route":"finalize"}'
 
 # Run on the LangGraph adapter (auto-falls back to in-process if not installed):
-agent-pattern --runtime langgraph --input "via adapter"
+cogworks --runtime langgraph --input "via adapter"
 
 # Inspect the compiled plan without executing:
-agent-pattern --assemble-only
+cogworks --assemble-only
 
 # Or run the app's LangGraph graph factory directly:
 python apps/app-template/graph.py
@@ -209,7 +209,7 @@ pattern manifest and the components that fill its slots, not the executor.
 - **`react-agent-pattern`** loops `planner → dispatch → selector → planner`,
   where the planner emits a tool call (act) or a final answer (finish). It is
   documented in its own section below because it uses the optional
-  `agent_pattern_react` layer.
+  `cogworks_react` layer.
 
 These patterns demonstrate the intended swap: select a different
 `pattern.yaml` and `workflow.yaml` while continuing to use the same neutral
@@ -219,7 +219,7 @@ plan and runtime implementations.
 
 The core runtime is **methodology-neutral**: it knows plans, components, routes,
 and registries — not ReAct. ReAct ("Reason + Act") is added as an **optional
-layer**, `agent_pattern_react`, that is built only on the public runtime surface
+layer**, `cogworks_react`, that is built only on the public runtime surface
 (components, the registry, the model provider, and `conditional_edges`). Nothing
 in the core imports it, so the framework stays agnostic while ReAct becomes a
 plug-in you opt into.
@@ -273,7 +273,7 @@ python apps/react-agent-example/graph.py
 #    iterations: 3
 
 # Or via the CLI, pointing at the ReAct app + pattern:
-agent-pattern \
+cogworks \
   --app apps/react-agent-example \
   --pattern patterns/react-agent-pattern \
   --input "add 2 and 3 then multiply by 4"
@@ -290,7 +290,7 @@ model return the JSON contract — the planner already parses it (including
 2. Register your tools and the ReAct components in `graph.py`:
 
    ```python
-   from agent_pattern_react import register_react_components
+   from cogworks_react import register_react_components
 
    registry = ToolRegistry()
    register_react_components(registry, allowed=["search.web", "calc.add"])
@@ -348,13 +348,13 @@ LangGraph adapter (with transparent fallback). Implemented:
   so a skeleton runs before an app adds its own components (`builtins.py`),
 - sibling search patterns for best-of-n, critique-based retry, and
   self-consistency (`patterns/`),
-- an optional **ReAct layer** (`src/agent_pattern_react/`) with a reusable
+- an optional **ReAct layer** (`src/cogworks_react/`) with a reusable
   pattern (`patterns/react-agent-pattern/`), a runnable example
   (`apps/react-agent-example/`), and tests (`tests/react/`), built only on the
   neutral core so the runtime stays methodology-agnostic,
 - the deterministic meta-loop harness that patches manifests per iteration
   (`apps/meta-loop/`),
-- a working **CLI** (`agent-pattern`).
+- a working **CLI** (`cogworks`).
 
 To target another framework (e.g. AWS AgentCore), add a sibling adapter that
 consumes the same neutral `Plan` and reuses `conditions.evaluate`; the core,

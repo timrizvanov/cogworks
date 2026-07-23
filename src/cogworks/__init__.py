@@ -1,6 +1,9 @@
-"""Agent Pattern Runtime (V.01).
+"""cogworks (V.01).
 
 A framework-agnostic, plug-and-play agentic orchestration pattern.
+
+cogworks is the neutral core: interchangeable components (cogs) assembled by
+manifests into one neutral Plan that any runtime can execute.
 
 The runtime is intentionally split into small, swappable components so that a
 pattern can be assembled by *adding and removing* pieces via manifests:

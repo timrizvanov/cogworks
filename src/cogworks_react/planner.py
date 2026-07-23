@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from agent_pattern_runtime.model_provider import resolve_model_client
+from cogworks.model_provider import resolve_model_client
 
 from .contracts import Action, FinalAnswer, parse_planner_output
 from .errors import MalformedActionError

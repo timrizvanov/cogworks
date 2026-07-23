@@ -15,9 +15,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agent_pattern_runtime.engine import assemble
-from agent_pattern_runtime.model_provider import resolve_model_client
-from agent_pattern_runtime.tool_registry import ToolRegistry
+from cogworks.engine import assemble
+from cogworks.model_provider import resolve_model_client
+from cogworks.tool_registry import ToolRegistry
 
 # Resolve folders relative to this file so the app is location-independent.
 _APP_DIR = Path(__file__).parent
@@ -101,13 +101,13 @@ def build_graph():
     registry = build_registry()
     plan = assemble(str(_APP_DIR), str(_PATTERN_DIR), registry=registry)
 
-    from agent_pattern_runtime.langgraph_runtime import LangGraphRuntime, is_available
+    from cogworks.langgraph_runtime import LangGraphRuntime, is_available
 
     if is_available():
         return LangGraphRuntime(plan, registry).compile()
 
     # Fallback: return a tiny object exposing an .invoke() like a compiled app.
-    from agent_pattern_runtime.execution import InProcessRuntime
+    from cogworks.execution import InProcessRuntime
 
     runtime = InProcessRuntime(plan, registry)
 

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from agent_pattern_react.contracts import Action, FinalAnswer
-from agent_pattern_react.planner import react_planner
+from cogworks_react.contracts import Action, FinalAnswer
+from cogworks_react.planner import react_planner
 
 
 def test_planner_emits_action_and_routes_act():
