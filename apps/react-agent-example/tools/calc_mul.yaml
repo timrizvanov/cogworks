@@ -1,0 +1,22 @@
+# calc_mul.yaml — a sample tool the planner may call.
+
+id: calc.mul
+name: Multiply Numbers
+kind: tool
+
+entrypoint: graph.py:calc_mul
+
+arguments:
+  type: object
+  properties:
+    a:
+      type: number
+    b:
+      type: number
+  required: [a, b]
+
+returns:
+  type: object
+  properties:
+    product:
+      type: number

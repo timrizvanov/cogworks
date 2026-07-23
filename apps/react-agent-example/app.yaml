@@ -1,0 +1,27 @@
+# app.yaml — a concrete ReAct app filling the react-agent-pattern slots.
+#
+# Copy and edit this to build your own ReAct agent. It binds each pattern slot
+# to a component id defined under agents/ or tools/, and lists the tools the
+# planner is allowed to call.
+
+id: react-agent-example
+name: ReAct Agent Example
+version: 5.0.0
+pattern: react-agent-pattern
+
+# Bind each pattern slot to a concrete component id.
+fills:
+  planner: react.planner       # -> agents/planner.yaml  (the "Reason" step)
+  dispatch: react.dispatch     # -> tools/dispatch.yaml   (the "Act" step)
+  selector: react.router       # -> tools/router.yaml     (loop guard)
+  finalize: react.finalize     # -> tools/finalize.yaml   (terminal)
+
+runtime: langgraph
+
+contracts:
+  input: schemas/input.schema.json
+  output: schemas/output.schema.json
+
+settings:
+  # Hard cap on planner turns; the router enforces this.
+  max_iterations: 6

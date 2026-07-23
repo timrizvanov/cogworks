@@ -1,0 +1,20 @@
+# text_echo.yaml — a sample tool the planner may call.
+
+id: text.echo
+name: Echo Text
+kind: tool
+
+entrypoint: graph.py:text_echo
+
+arguments:
+  type: object
+  properties:
+    text:
+      type: string
+  required: [text]
+
+returns:
+  type: object
+  properties:
+    echo:
+      type: string

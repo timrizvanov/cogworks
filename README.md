@@ -37,12 +37,14 @@ apps/app-template/            # copy this folder to make a new app
   app.yaml                    # slot fills + runtime + settings
   graph.py                    # component impls + LangGraph graph factory
 apps/meta-loop/               # deterministic manifest-mutation harness example
+apps/react-agent-example/     # ReAct loop example (planner + tools)
 docs/component-api.md         # the single component contract (read this)
 patterns/
   skeleton-pattern/           # minimal reusable skeleton
   best-of-n-pattern/          # sample, score, select, finalize
   retry-with-critique-pattern/# retry after critique, or finalize
   self-consistency-pattern/   # independent samples aggregated to consensus
+  react-agent-pattern/        # reason -> act -> observe loop
 src/agent_pattern_runtime/    # the runtime (framework-agnostic core)
   loader.py                   # read/merge manifests
   model_provider.py           # model manifest normalization and lazy clients
@@ -50,6 +52,15 @@ src/agent_pattern_runtime/    # the runtime (framework-agnostic core)
   engine.py                   # manifests -> neutral Plan (+ CLI)
   execution.py                # default in-process executor
   langgraph_runtime.py        # optional LangGraph adapter
+src/agent_pattern_react/      # OPTIONAL ReAct layer (built on the neutral core)
+  contracts.py                # Action / Observation / FinalAnswer + parsing
+  state.py                    # ReAct state keys + record helpers
+  planner.py                  # the "reason" component
+  dispatcher.py               # the "act" component (model-directed dispatch)
+  router.py                   # loop guard (iteration cap)
+  finalizer.py                # terminal component (final_answer -> result)
+  errors.py                   # structured ReAct error family
+tests/react/                  # ReAct unit + end-to-end tests
 langgraph.json                # LangGraph CLI config
 pyproject.toml / requirements.txt
 ```
@@ -195,10 +206,111 @@ pattern manifest and the components that fill its slots, not the executor.
   is named `critique` and determines whether the workflow retries or finalizes.
 - **`self-consistency-pattern`** has the same routing form and aggregates
   independent reasoning samples toward a consensus in `finalize`.
+- **`react-agent-pattern`** loops `planner → dispatch → selector → planner`,
+  where the planner emits a tool call (act) or a final answer (finish). It is
+  documented in its own section below because it uses the optional
+  `agent_pattern_react` layer.
 
 These patterns demonstrate the intended swap: select a different
 `pattern.yaml` and `workflow.yaml` while continuing to use the same neutral
 plan and runtime implementations.
+
+## ReAct agents (optional layer)
+
+The core runtime is **methodology-neutral**: it knows plans, components, routes,
+and registries — not ReAct. ReAct ("Reason + Act") is added as an **optional
+layer**, `agent_pattern_react`, that is built only on the public runtime surface
+(components, the registry, the model provider, and `conditional_edges`). Nothing
+in the core imports it, so the framework stays agnostic while ReAct becomes a
+plug-in you opt into.
+
+### The loop
+
+```
+            ┌───────── act ─────────┐
+            ▼                       │
+  planner ──(act)──▶ dispatch ──▶ selector ──(act)──▶ planner
+     │                               │
+  (finish)                        (finish, cap reached)
+     └──────────────▶ finalize ◀──────┘
+```
+
+1. **planner** (reason) reads the task + running scratchpad and emits the next
+   step as JSON: either `{"action": {"tool": ..., "arguments": {...}}}` or
+   `{"final_answer": "..."}`.
+2. **dispatch** (act) resolves the planner-selected tool id from the registry at
+   runtime, validates its arguments, runs it, and records an `Observation`.
+3. **selector** (`react.router`) is the loop guard: it enforces an iteration cap
+   so a model that never finishes still terminates.
+4. **finalize** promotes `final_answer` to the app's `result` contract.
+
+Routing is data-driven exactly like `retry-with-critique`: components set
+`state.route` to `act` or `finish`, and the pattern's `conditional_edges` branch
+on it.
+
+### ReAct state contract
+
+The planner, dispatcher, router, and finalizer coordinate over well-known keys
+on the shared state dict:
+
+| key              | meaning                                             |
+| ---------------- | --------------------------------------------------- |
+| `input`          | the original user task                              |
+| `messages`       | running transcript (thought / action / observation) |
+| `pending_action` | the `Action` the dispatcher should run next         |
+| `observations`   | every `Observation` produced so far                 |
+| `final_answer`   | set once the planner is done                        |
+| `iteration`      | planner turns taken (loop guard)                    |
+| `route`          | `act` \| `finish` — drives the conditional edges     |
+| `errors`         | structured `ReActError` records                     |
+
+### Run the example
+
+```bash
+pip install -e .                       # the ReAct layer ships with the core
+python apps/react-agent-example/graph.py
+# -> The result is 20.0.
+#    iterations: 3
+
+# Or via the CLI, pointing at the ReAct app + pattern:
+agent-pattern \
+  --app apps/react-agent-example \
+  --pattern patterns/react-agent-pattern \
+  --input "add 2 and 3 then multiply by 4"
+```
+
+The example ships a deterministic `demo_plan` "brain" so it runs the same way
+with **no model or API key**. In production you delete `demo_plan` and let the
+model return the JSON contract — the planner already parses it (including
+```json fenced output).
+
+### Build your own ReAct agent
+
+1. Copy `apps/react-agent-example/` to `apps/<your-app>/`.
+2. Register your tools and the ReAct components in `graph.py`:
+
+   ```python
+   from agent_pattern_react import register_react_components
+
+   registry = ToolRegistry()
+   register_react_components(registry, allowed=["search.web", "calc.add"])
+   registry.register("search.web", my_search_tool)
+   ```
+
+   `register_react_components` binds `react.planner`, `react.dispatch`,
+   `react.router`, and `react.finalize`, wiring the dispatcher to your registry
+   and (optionally) an allow-list of callable tool ids.
+3. Add a `tools/<tool>.yaml` manifest per tool with an `arguments` schema (the
+   dispatcher validates `type: object` + `required` before invoking).
+4. Point the agent manifest's `model:` block at your provider. With no SDK/key
+   the planner degrades to the deterministic mock client, so keep a `plan_fn`
+   for offline/tests or provide real model output in production.
+5. Swap the planner: replace `react.planner` with your own component (a
+   different prompt, a native tool-calling model, or a rule-based brain) — the
+   rest of the loop is unchanged.
+
+See [`docs/component-api.md`](docs/component-api.md) for the exact planner,
+dispatcher, router, and finalizer contracts and their state patches.
 
 ## Meta-loop harness example
 
@@ -236,6 +348,10 @@ LangGraph adapter (with transparent fallback). Implemented:
   so a skeleton runs before an app adds its own components (`builtins.py`),
 - sibling search patterns for best-of-n, critique-based retry, and
   self-consistency (`patterns/`),
+- an optional **ReAct layer** (`src/agent_pattern_react/`) with a reusable
+  pattern (`patterns/react-agent-pattern/`), a runnable example
+  (`apps/react-agent-example/`), and tests (`tests/react/`), built only on the
+  neutral core so the runtime stays methodology-agnostic,
 - the deterministic meta-loop harness that patches manifests per iteration
   (`apps/meta-loop/`),
 - a working **CLI** (`agent-pattern`).

@@ -1,0 +1,18 @@
+# finalize.yaml — the ReAct terminal component.
+#
+# Promotes the planner's final_answer to `result` (the output contract) and
+# attaches a small run summary.
+
+id: react.finalize
+name: ReAct Finalizer
+kind: tool
+
+entrypoint: agent_pattern_react.finalizer:react_finalizer
+
+returns:
+  type: object
+  properties:
+    result:
+      type: string
+    react:
+      type: object

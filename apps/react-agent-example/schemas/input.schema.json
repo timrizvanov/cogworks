@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic.local/react-agent-example/input.schema.json",
+  "title": "ReActAgentInput",
+  "description": "Initial state passed into the ReAct loop.",
+  "type": "object",
+  "properties": {
+    "input": {
+      "type": "string",
+      "description": "The user task the agent should reason about and answer."
+    },
+    "available_tools": {
+      "type": "array",
+      "description": "Optional tool descriptions shown to the planner. If omitted, the app's registered tools are used.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "description": { "type": "string" }
+        }
+      }
+    }
+  },
+  "required": ["input"],
+  "additionalProperties": true
+}

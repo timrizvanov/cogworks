@@ -1,0 +1,24 @@
+# calc_add.yaml — a sample tool the planner may call.
+
+id: calc.add
+name: Add Numbers
+kind: tool
+
+entrypoint: graph.py:calc_add
+
+# Argument schema. The dispatcher validates action arguments against this
+# (type=object + required keys) before invoking the tool.
+arguments:
+  type: object
+  properties:
+    a:
+      type: number
+    b:
+      type: number
+  required: [a, b]
+
+returns:
+  type: object
+  properties:
+    sum:
+      type: number

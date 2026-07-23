@@ -2,7 +2,8 @@
   "$schema": "https://raw.githubusercontent.com/langchain-ai/langgraph/main/libs/cli/schemas/schema.json",
   "dependencies": ["."],
   "graphs": {
-    "app-template": "./apps/app-template/graph.py:build_graph"
+    "app-template": "./apps/app-template/graph.py:build_graph",
+    "react-agent-example": "./apps/react-agent-example/graph.py:build_graph"
   },
   "env": ".env",
   "python_version": "3.11"
