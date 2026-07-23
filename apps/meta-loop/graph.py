@@ -3,8 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agent_pattern_runtime.engine import assemble
-from agent_pattern_runtime.tool_registry import ToolRegistry
+from cogworks.engine import assemble
+from cogworks.tool_registry import ToolRegistry
 
 _APP_DIR = Path(__file__).parent
 _PATTERN_DIR = _APP_DIR.parents[1] / "patterns" / "best-of-n-pattern"
@@ -119,12 +119,12 @@ def build_graph():
     registry = build_registry()
     plan = assemble(str(_APP_DIR), str(_PATTERN_DIR), registry=registry)
 
-    from agent_pattern_runtime.langgraph_runtime import LangGraphRuntime, is_available
+    from cogworks.langgraph_runtime import LangGraphRuntime, is_available
 
     if is_available():
         return LangGraphRuntime(plan, registry).compile()
 
-    from agent_pattern_runtime.execution import InProcessRuntime
+    from cogworks.execution import InProcessRuntime
 
     runtime = InProcessRuntime(plan, registry)
 

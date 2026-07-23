@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-pattern-runtime"
+name = "cogworks"
 version = "5.0.0"
 description = "Framework-agnostic, plug-and-play agentic orchestration pattern with an optional LangGraph adapter."
 readme = "README.md"
@@ -31,7 +31,7 @@ dev = [
 
 [project.scripts]
 # CLI entry point for running a pattern against an app manifest.
-agent-pattern = "agent_pattern_runtime.engine:main"
+cogworks = "cogworks.engine:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

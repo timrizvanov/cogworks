@@ -4,7 +4,7 @@
 # runtime transparently.
 
 id: langgraph
-adapter: agent_pattern_runtime.langgraph_runtime:LangGraphRuntime
+adapter: cogworks.langgraph_runtime:LangGraphRuntime
 
 state:
   type: dict

@@ -7,7 +7,7 @@ id: react.finalize
 name: ReAct Finalizer
 kind: tool
 
-entrypoint: agent_pattern_react.finalizer:react_finalizer
+entrypoint: cogworks_react.finalizer:react_finalizer
 
 returns:
   type: object

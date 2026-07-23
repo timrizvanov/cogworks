@@ -5,7 +5,7 @@ that the core runtime never depends on it. If `langgraph` is not installed,
 `is_available()` returns False and the engine transparently falls back to the
 in-process executor (execution.py).
 
-    from agent_pattern_runtime.langgraph_runtime import LangGraphRuntime, is_available
+    from cogworks.langgraph_runtime import LangGraphRuntime, is_available
 
     if is_available():
         runtime = LangGraphRuntime(plan, registry)

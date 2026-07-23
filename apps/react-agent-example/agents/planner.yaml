@@ -2,14 +2,14 @@
 #
 # The planner reasons over the task + scratchpad and emits the next step as a
 # JSON object: either an action (tool call) or a final answer. Its entrypoint
-# is the reusable component from the agent_pattern_react package.
+# is the reusable component from the cogworks_react package.
 
 id: react.planner
 name: ReAct Planner
 kind: agent
 
 # Reusable planner from the ReAct package (installed importable module).
-entrypoint: agent_pattern_react.planner:react_planner
+entrypoint: cogworks_react.planner:react_planner
 
 # Tools the planner is allowed to call (ids from tools/*.yaml).
 tools:

@@ -6,7 +6,7 @@ id: react.router
 name: ReAct Router
 kind: tool
 
-entrypoint: agent_pattern_react.router:react_router
+entrypoint: cogworks_react.router:react_router
 
 # Hard cap on planner turns before the loop is forced to finish.
 max_iterations: 6

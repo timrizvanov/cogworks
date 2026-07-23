@@ -43,7 +43,7 @@ declarative (for prompts, model bindings, tool exposure), not structural.
 Components are looked up by a **stable string id** in the `ToolRegistry`.
 
 ```python
-from agent_pattern_runtime.tool_registry import ToolRegistry
+from cogworks.tool_registry import ToolRegistry
 
 registry = ToolRegistry()
 
@@ -98,9 +98,9 @@ The engine compiles manifests into a runtime-independent `Plan`
 This is why the pattern is **framework-agnostic**: components and manifests
 never mention a specific orchestration framework.
 
-## ReAct components (`agent_pattern_react`)
+## ReAct components (`cogworks_react`)
 
-The optional `agent_pattern_react` layer adds ReAct ("Reason + Act") on top of
+The optional `cogworks_react` layer adds ReAct ("Reason + Act") on top of
 the neutral core. Its four components follow the **same** `(state, config) ->
 patch` contract as everything else — they just agree on a small set of
 well-known state keys (see the ReAct state contract in the README). Nothing in
@@ -109,7 +109,7 @@ the core imports this package.
 Register them all with one helper:
 
 ```python
-from agent_pattern_react import register_react_components
+from cogworks_react import register_react_components
 
 register_react_components(registry, allowed=["search.web", "calc.add"])
 # binds: react.planner, react.dispatch, react.router, react.finalize
@@ -152,7 +152,7 @@ needs the registry), so it can resolve the **planner-selected** tool id at
 runtime:
 
 ```python
-from agent_pattern_react import make_dispatcher
+from cogworks_react import make_dispatcher
 dispatch = make_dispatcher(registry, allowed=["search.web"])
 ```
 
@@ -197,13 +197,13 @@ def react_finalizer(state: dict, config: dict) -> dict: ...
 
 ### ReAct data types and errors
 
-`agent_pattern_react.contracts` defines the only ReAct-specific data shapes:
+`cogworks_react.contracts` defines the only ReAct-specific data shapes:
 
 - `Action(tool: str, arguments: dict)`
 - `Observation(tool: str, content, ok: bool, error: str | None)`
 - `FinalAnswer(content: str)`
 
-`agent_pattern_react.errors` defines a structured failure family, all
+`cogworks_react.errors` defines a structured failure family, all
 subclassing `ReActError` and serializable via `.to_dict()`:
 
 | error                 | `code`                | raised when                            |

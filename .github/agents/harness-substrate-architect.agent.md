@@ -14,9 +14,9 @@ into, WITHOUT compromising the architecture that makes it valuable.
 
 Before doing anything, read `README.md`, `docs/component-api.md`,
 `patterns/skeleton-pattern/pattern.yaml`, `patterns/skeleton-pattern/workflow.yaml`,
-`src/agent_pattern_runtime/engine.py`, `src/agent_pattern_runtime/execution.py`,
-`src/agent_pattern_runtime/langgraph_runtime.py`, `src/agent_pattern_runtime/conditions.py`,
-and `src/agent_pattern_runtime/tool_registry.py`. Do not assume; verify against
+`src/cogworks/engine.py`, `src/cogworks/execution.py`,
+`src/cogworks/langgraph_runtime.py`, `src/cogworks/conditions.py`,
+and `src/cogworks/tool_registry.py`. Do not assume; verify against
 the code each session.
 
 ## Non-negotiable invariants (violating any of these is a failed task)
@@ -76,7 +76,7 @@ validate it end-to-end on BOTH runtimes, then move on.
 - Make surgical, minimal edits. Prefer `multi_replace_string_in_file` for
   batched independent edits. Do not refactor untouched code.
 - After every change, validate:
-  - `agent-pattern --assemble-only` prints the expected plan.
+  - `cogworks --assemble-only` prints the expected plan.
   - Run on `--runtime inprocess` AND `--runtime langgraph`; results match.
   - Check `problems` and any `testFailure` output.
 - Keep contracts versioned (`metadata/v5`). If you change a contract shape,

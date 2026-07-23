@@ -1,6 +1,6 @@
-"""agent_pattern_react — an optional ReAct layer over the neutral runtime.
+"""cogworks_react — an optional ReAct layer over the neutral runtime.
 
-The core `agent_pattern_runtime` is methodology-neutral: it knows about plans,
+The core `cogworks` runtime is methodology-neutral: it knows about plans,
 components, routes, and registries, but nothing about ReAct. This package adds
 the ReAct-specific pieces *on top*, using only the public runtime surface
 (components, the registry, the model provider, and conditional edges). Nothing
@@ -22,7 +22,7 @@ Bind the components to a ReAct pattern's slots (see
 `patterns/react-agent-pattern/`). `register_react_components` is a one-call
 helper that registers everything, including a registry-bound dispatcher:
 
-    from agent_pattern_react import register_react_components
+    from cogworks_react import register_react_components
     register_react_components(registry, allowed=["search.web", "calc.add"])
 
 Then the pattern's `planner`, `dispatch`, `selector`, and `finalize` slots
@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from typing import Iterable
 
-from agent_pattern_runtime.tool_registry import ToolRegistry
+from cogworks.tool_registry import ToolRegistry
 
 from .contracts import Action, FinalAnswer, Observation, parse_planner_output
 from .dispatcher import make_dispatcher

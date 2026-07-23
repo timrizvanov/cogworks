@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from agent_pattern_runtime.tool_registry import ToolRegistry
+from cogworks.tool_registry import ToolRegistry
 
-from agent_pattern_react.dispatcher import make_dispatcher
+from cogworks_react.dispatcher import make_dispatcher
 
 
 def _registry_with_add() -> ToolRegistry:

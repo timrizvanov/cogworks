@@ -1,7 +1,7 @@
 """graph.py — the ReAct example app: domain tools + a deterministic brain.
 
 This app shows the ReAct loop end to end using the reusable
-`agent_pattern_react` components. It provides:
+`cogworks_react` components. It provides:
 
   - three tiny domain tools (calc.add, calc.mul, text.echo) the planner may call,
   - a deterministic `demo_plan` "brain" so the example runs the same way with no
@@ -18,15 +18,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agent_pattern_runtime.engine import assemble
-from agent_pattern_runtime.tool_registry import ToolRegistry
+from cogworks.engine import assemble
+from cogworks.tool_registry import ToolRegistry
 
-from agent_pattern_react import (
+from cogworks_react import (
     Action,
     FinalAnswer,
     register_react_components,
 )
-from agent_pattern_react.planner import react_planner
+from cogworks_react.planner import react_planner
 
 _APP_DIR = Path(__file__).parent
 _PATTERN_DIR = _APP_DIR.parents[1] / "patterns" / "react-agent-pattern"
@@ -128,12 +128,12 @@ def build_graph():
     registry = build_registry()
     plan = assemble(str(_APP_DIR), str(_PATTERN_DIR), registry=registry)
 
-    from agent_pattern_runtime.langgraph_runtime import LangGraphRuntime, is_available
+    from cogworks.langgraph_runtime import LangGraphRuntime, is_available
 
     if is_available():
         return LangGraphRuntime(plan, registry).compile()
 
-    from agent_pattern_runtime.execution import InProcessRuntime
+    from cogworks.execution import InProcessRuntime
 
     runtime = InProcessRuntime(plan, registry)
 
