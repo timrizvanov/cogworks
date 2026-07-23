@@ -26,6 +26,10 @@ slots:
     kind: task
     required: true
     description: The main unit of work (an agent or a tool).
+  - id: evaluator
+    kind: evaluator
+    required: false
+    description: Scores task output with structured metrics for optimization loops.
   - id: finalize
     kind: task
     required: true

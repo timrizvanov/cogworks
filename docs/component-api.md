@@ -31,6 +31,7 @@ runtimes.
 | Kind       | Slot/stage `kind` | Role                                            |
 |------------|-------------------|-------------------------------------------------|
 | `task`     | `task`            | Do work (an agent or tool).                     |
+| `evaluator`| `evaluator`       | Emit structured optimization metrics.           |
 | `selector` | `selector`        | Choose the next branch (dynamic routing).       |
 | `terminal` | `terminal`        | Final stage; its output is the run result.      |
 
@@ -96,3 +97,136 @@ The engine compiles manifests into a runtime-independent `Plan`
 
 This is why the pattern is **framework-agnostic**: components and manifests
 never mention a specific orchestration framework.
+
+## ReAct components (`agent_pattern_react`)
+
+The optional `agent_pattern_react` layer adds ReAct ("Reason + Act") on top of
+the neutral core. Its four components follow the **same** `(state, config) ->
+patch` contract as everything else — they just agree on a small set of
+well-known state keys (see the ReAct state contract in the README). Nothing in
+the core imports this package.
+
+Register them all with one helper:
+
+```python
+from agent_pattern_react import register_react_components
+
+register_react_components(registry, allowed=["search.web", "calc.add"])
+# binds: react.planner, react.dispatch, react.router, react.finalize
+```
+
+`allowed` is an optional safety boundary: the dispatcher rejects any tool id the
+planner selects that is not in the list.
+
+### `react.planner` — the "reason" step
+
+```python
+def react_planner(state: dict, config: dict) -> dict: ...
+```
+
+- Reads `state["input"]` and the `messages` scratchpad, plus
+  `state["available_tools"]` (or `config["available_tools"]`).
+- Produces the next step by either calling a supplied
+  `config["plan_fn"](state, config) -> Action | FinalAnswer`, or prompting the
+  model resolved from the agent manifest's `model:` block and parsing its text.
+- **Patch on an action:** `{"pending_action": {...}, "route": "act", "messages": [...], "iteration": n}`.
+- **Patch on a final answer:** `{"final_answer": "...", "route": "finish", "pending_action": None, "messages": [...]}`.
+- **Patch on malformed output:** records a `malformed_action` entry in
+  `errors`, clears `pending_action`, and stays on `route="act"` so the loop can
+  recover instead of crashing.
+
+The model contract the planner parses:
+
+```json
+{"action": {"tool": "<id>", "arguments": { }}}   // -> Action
+{"final_answer": "<text>"}                        // -> FinalAnswer
+```
+
+`parse_planner_output` also tolerates ```json fences and coerces non-string
+final answers to JSON.
+
+### `react.dispatch` — the "act" step
+
+Created as a closure over the registry (which is why `register_react_components`
+needs the registry), so it can resolve the **planner-selected** tool id at
+runtime:
+
+```python
+from agent_pattern_react import make_dispatcher
+dispatch = make_dispatcher(registry, allowed=["search.web"])
+```
+
+- Reads `state["pending_action"]`; if absent, returns `{"route": "act"}`.
+- Resolves the tool id, checks the allow-list, and **validates arguments**
+  against the tool manifest's `arguments` schema (lightweight: `type: object` +
+  `required` keys).
+- Invokes the tool with the action arguments under `config["arguments"]`.
+- **Patch:** appends an `Observation` to `messages` and `observations`, clears
+  `pending_action`, and sets `route="act"`.
+- **On failure** (unknown tool, bad arguments, or a tool that raised) it records
+  a failed `Observation` plus a structured entry in `errors` and still routes
+  back to the planner — failures are data, not crashes.
+
+Tools invoked here are ordinary components. The registry wrapper catches tool
+exceptions and surfaces them as an `_error` patch; the dispatcher detects that
+and converts it into a `tool_execution_error`.
+
+### `react.router` — the loop guard (selector slot)
+
+```python
+def react_router(state: dict, config: dict) -> dict: ...
+```
+
+- If the planner already set `route="finish"` (or `final_answer` is present), it
+  passes `finish` through.
+- Otherwise it compares `state["iteration"]` against `max_iterations` (from
+  `config` or the manifest, default 6). Under the cap it returns
+  `{"route": "act"}`; at the cap it forces `{"route": "finish", ...}` with a
+  synthesized `final_answer` and an `iteration_limit` error, guaranteeing
+  termination.
+
+### `react.finalize` — the terminal step
+
+```python
+def react_finalizer(state: dict, config: dict) -> dict: ...
+```
+
+- Promotes `final_answer` to `result` (the app's `output.schema.json` field),
+  falling back to the last observation if no answer was declared.
+- Attaches a `react` summary: `{"iterations": n, "observations": n, "errors": n}`.
+
+### ReAct data types and errors
+
+`agent_pattern_react.contracts` defines the only ReAct-specific data shapes:
+
+- `Action(tool: str, arguments: dict)`
+- `Observation(tool: str, content, ok: bool, error: str | None)`
+- `FinalAnswer(content: str)`
+
+`agent_pattern_react.errors` defines a structured failure family, all
+subclassing `ReActError` and serializable via `.to_dict()`:
+
+| error                 | `code`                | raised when                            |
+| --------------------- | --------------------- | -------------------------------------- |
+| `MalformedActionError`| `malformed_action`    | planner output isn't a valid step      |
+| `UnknownToolError`    | `unknown_tool`        | tool unregistered / not allow-listed   |
+| `ToolArgumentError`   | `tool_argument_error` | arguments fail the tool's schema       |
+| `ToolExecutionError`  | `tool_execution_error`| the tool raised while running          |
+
+### Extending / swapping ReAct components
+
+Because every piece is a registry id, you customize by re-registering:
+
+- **Different reasoning:** register your own `react.planner` (a new prompt, a
+  native tool-calling model, or a rule-based brain). The example app does this
+  with a deterministic `demo_plan` for offline runs.
+- **Different dispatch policy:** build a dispatcher with a tighter allow-list,
+  or wrap `make_dispatcher` to add logging/caching.
+- **Different loop policy:** register your own `react.router` for token budgets,
+  wall-clock caps, or convergence checks.
+- **Different output shaping:** register your own `react.finalize` to match a
+  richer `output.schema.json`.
+
+The ReAct **pattern** (`patterns/react-agent-pattern/`) and its
+`conditional_edges` are unchanged by any of these swaps — only the bound
+component ids change.

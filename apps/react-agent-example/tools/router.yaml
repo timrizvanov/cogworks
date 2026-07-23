@@ -1,0 +1,18 @@
+# router.yaml — the ReAct loop guard (selector slot).
+#
+# Enforces the iteration cap and routes 'act' (keep reasoning) vs. 'finish'.
+
+id: react.router
+name: ReAct Router
+kind: tool
+
+entrypoint: agent_pattern_react.router:react_router
+
+# Hard cap on planner turns before the loop is forced to finish.
+max_iterations: 6
+
+returns:
+  type: object
+  properties:
+    route:
+      type: string

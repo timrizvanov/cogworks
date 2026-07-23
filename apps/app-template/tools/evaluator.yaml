@@ -1,0 +1,35 @@
+# evaluator.yaml — an evaluator component definition.
+#
+# Evaluators produce structured quality metrics for optimization loops.
+
+id: evaluator.template
+name: Template Evaluator
+kind: evaluator
+
+entrypoint: graph.py:template_evaluator
+
+strategy:
+  mode: non_empty
+  pass_threshold: 0.5
+  dimensions:
+    - non_empty
+
+arguments:
+  type: object
+  properties:
+    draft:
+      type: string
+      description: Candidate output to score.
+
+returns:
+  type: object
+  properties:
+    score:
+      type: object
+      properties:
+        overall:
+          type: number
+        dimensions:
+          type: object
+        passed:
+          type: boolean

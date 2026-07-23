@@ -1,0 +1,13 @@
+id: agent.meta.construct_rewrite
+name: Meta Construct Rewrite
+kind: agent
+entrypoint: graph.py:meta_construct_run_rewrite
+
+model:
+  provider: mock
+  name: harness-meta
+  params:
+    temperature: 0.0
+
+prompt: |
+  Generate a candidate runtime configuration and prompt strategy variant.

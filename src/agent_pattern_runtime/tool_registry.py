@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Protocol
@@ -45,8 +46,9 @@ class ToolRegistry:
         metadata: dict[str, Any] | None = None,
     ) -> None:
         """Register a component under an id. Re-registering overrides (hot-swap)."""
-        self._components[component_id] = fn
-        self._metadata[component_id] = metadata or {}
+        meta = metadata or {}
+        self._metadata[component_id] = meta
+        self._components[component_id] = self._bind_component(component_id, fn, meta)
 
     def tool(self, component_id: str, **metadata: Any) -> Callable[[Component], Component]:
         """Decorator form of `register`."""
@@ -70,6 +72,95 @@ class ToolRegistry:
 
     def ids(self) -> list[str]:
         return sorted(self._components)
+
+    def metadata(self, component_id: str) -> dict[str, Any]:
+        """Return manifest/registration metadata for a component id."""
+        return dict(self._metadata.get(component_id, {}))
+
+    @staticmethod
+    def _bind_component(
+        component_id: str,
+        fn: Component,
+        manifest: dict[str, Any],
+    ) -> Component:
+        """Wrap a component with manifest context + structured trace capture."""
+
+        def _clean_state(state: dict[str, Any]) -> dict[str, Any]:
+            return {k: v for k, v in state.items() if k != "_trace"}
+
+        def _token_summary(patch: dict[str, Any]) -> dict[str, Any]:
+            usage = patch.get("usage")
+            if not isinstance(usage, dict):
+                return {}
+            return {
+                "prompt_tokens": usage.get("prompt_tokens"),
+                "completion_tokens": usage.get("completion_tokens"),
+                "total_tokens": usage.get("total_tokens"),
+            }
+
+        def _merge_trace(
+            state: dict[str, Any],
+            patch: dict[str, Any] | None,
+            event: dict[str, Any],
+        ) -> dict[str, Any]:
+            merged = dict(patch or {})
+            existing_trace = list(state.get("_trace", []))
+            component_trace = merged.get("_trace", [])
+            if not isinstance(component_trace, list):
+                component_trace = []
+            merged["_trace"] = existing_trace + component_trace + [event]
+            return merged
+
+        def _wrapped(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+            started = time.perf_counter()
+            merged = dict(config)
+            component_ctx = dict(merged.get("_component", {}))
+            component_ctx.setdefault("manifest", manifest)
+            merged["_component"] = component_ctx
+            node_id = merged.get("_trace_node") or component_id
+            node_kind = merged.get("_trace_kind")
+            config_view = {
+                k: v
+                for k, v in merged.items()
+                if not k.startswith("_trace") and k != "_component"
+            }
+
+            try:
+                patch = fn(state, merged) or {}
+                latency_ms = round((time.perf_counter() - started) * 1000.0, 3)
+                event = {
+                    "node": node_id,
+                    "component": component_id,
+                    "kind": node_kind,
+                    "inputs": {"state": _clean_state(state), "config": config_view},
+                    "outputs": {k: v for k, v in patch.items() if k != "_trace"},
+                    "tokens": _token_summary(patch),
+                    "latency_ms": latency_ms,
+                    "failure": None,
+                }
+                return _merge_trace(state, patch, event)
+            except Exception as exc:  # pragma: no cover - defensive
+                latency_ms = round((time.perf_counter() - started) * 1000.0, 3)
+                event = {
+                    "node": node_id,
+                    "component": component_id,
+                    "kind": node_kind,
+                    "inputs": {"state": _clean_state(state), "config": config_view},
+                    "outputs": {},
+                    "tokens": {},
+                    "latency_ms": latency_ms,
+                    "failure": {
+                        "type": exc.__class__.__name__,
+                        "message": str(exc),
+                    },
+                }
+                return _merge_trace(
+                    state,
+                    {"_error": {"type": exc.__class__.__name__, "message": str(exc)}},
+                    event,
+                )
+
+        return _wrapped
 
     @staticmethod
     def _import_entrypoint(entrypoint: str, base_dir: Path | None = None) -> Component:

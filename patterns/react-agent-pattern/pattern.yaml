@@ -1,0 +1,51 @@
+# pattern.yaml — ReAct (Reason + Act) agent loop.
+
+id: react-agent-pattern
+name: ReAct Agent Pattern
+version: 5.0.0
+contracts_version: metadata/v5
+
+description: >
+  A reasoning-and-acting loop. A planner emits either a tool call (act) or a
+  final answer (finish). Actions are dispatched to registry tools, their
+  observations are fed back, and the loop repeats until the planner finishes or
+  an iteration cap forces termination.
+
+slots:
+  - id: planner
+    kind: task
+    required: true
+    description: Reasons over the task + scratchpad, emitting an Action or FinalAnswer.
+  - id: dispatch
+    kind: task
+    required: true
+    description: Runs the planner-selected tool and records an Observation.
+  - id: selector
+    kind: selector
+    required: false
+    description: Loop guard; enforces the iteration cap and routes act vs. finish.
+  - id: finalize
+    kind: task
+    required: true
+    description: Promotes the final answer to the app's output contract.
+
+# Data-driven routing: components set `state.route`, these edges branch on it.
+conditional_edges:
+  # After reasoning: dispatch a tool (act) or hand off to the finalizer (finish).
+  - from: planner
+    branches:
+      - when: "state.route == 'finish'"
+        to: finalize
+      - when: "state.route == 'act'"
+        to: dispatch
+  # After the loop guard: continue reasoning (act) or finish once capped/done.
+  - from: selector
+    branches:
+      - when: "state.route == 'finish'"
+        to: finalize
+      - when: "state.route == 'act'"
+        to: planner
+
+supported_runtimes:
+  - inprocess
+  - langgraph

@@ -1,0 +1,41 @@
+# workflow.yaml — the ReAct loop graph.
+#
+# Flow:
+#   planner --(act)--> dispatch --> selector --(act)--> planner   (loop)
+#   planner --(finish)--> finalize                                (planner done)
+#   selector --(finish)--> finalize                               (cap reached)
+#
+# The `planner` and `selector` branches are the pattern's conditional_edges
+# (they read state.route). `dispatch -> selector` is the one static edge.
+
+id: react-agent-workflow
+pattern: react-agent-pattern
+
+entry: planner
+
+stages:
+  - id: planner
+    kind: task
+    component: react.planner
+    config:
+      # A ReAct planner should have a small step budget so a stuck model still
+      # terminates. The selector enforces the hard cap.
+      max_iterations: 6
+
+  - id: dispatch
+    kind: task
+    component: react.dispatch
+
+  - id: selector
+    kind: selector
+    component: react.router
+    config:
+      max_iterations: 6
+
+  - id: finalize
+    kind: terminal
+    component: react.finalize
+
+edges:
+  - from: dispatch
+    to: selector
