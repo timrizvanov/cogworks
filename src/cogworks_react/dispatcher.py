@@ -19,13 +19,14 @@ and the tool receives the action arguments under `config["arguments"]`.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Iterable
+from collections.abc import Callable, Iterable
+from typing import Any
 
 from cogworks.tool_registry import ToolRegistry
 
+from . import state as react_state
 from .contracts import Action, Observation
 from .errors import ToolArgumentError, ToolExecutionError, UnknownToolError
-from . import state as react_state
 
 
 def make_dispatcher(

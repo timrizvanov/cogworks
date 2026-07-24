@@ -4,10 +4,12 @@ from pathlib import Path
 from typing import Any
 
 from cogworks.engine import assemble
+from cogworks.patterns import get_pattern_dir
 from cogworks.tool_registry import ToolRegistry
 
 _APP_DIR = Path(__file__).parent
-_PATTERN_DIR = _APP_DIR.parents[1] / "patterns" / "best-of-n-pattern"
+#: The bundled pattern this example builds on, resolved lazily in build_graph().
+_PATTERN_NAME = "best-of-n-pattern"
 
 
 def _settings(config: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
@@ -117,7 +119,8 @@ def build_registry() -> ToolRegistry:
 
 def build_graph():
     registry = build_registry()
-    plan = assemble(str(_APP_DIR), str(_PATTERN_DIR), registry=registry)
+    with get_pattern_dir(_PATTERN_NAME) as pattern_dir:
+        plan = assemble(str(_APP_DIR), str(pattern_dir), registry=registry)
 
     from cogworks.langgraph_runtime import LangGraphRuntime, is_available
 

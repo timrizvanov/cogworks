@@ -32,10 +32,11 @@ resolve to `react.planner`, `react.dispatch`, `react.router`, and
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from cogworks.tool_registry import ToolRegistry
 
+from . import state
 from .contracts import Action, FinalAnswer, Observation, parse_planner_output
 from .dispatcher import make_dispatcher
 from .errors import (
@@ -48,7 +49,6 @@ from .errors import (
 from .finalizer import react_finalizer
 from .planner import react_planner
 from .router import react_router
-from . import state
 
 __version__ = "5.0.0"
 
@@ -82,24 +82,24 @@ def register_react_components(
 
 
 __all__ = [
-    "__version__",
+    "DISPATCH_ID",
+    "FINALIZE_ID",
+    "PLANNER_ID",
+    "ROUTER_ID",
     "Action",
-    "Observation",
     "FinalAnswer",
-    "parse_planner_output",
-    "make_dispatcher",
-    "react_planner",
-    "react_router",
-    "react_finalizer",
-    "register_react_components",
-    "state",
-    "ReActError",
     "MalformedActionError",
-    "UnknownToolError",
+    "Observation",
+    "ReActError",
     "ToolArgumentError",
     "ToolExecutionError",
-    "PLANNER_ID",
-    "DISPATCH_ID",
-    "ROUTER_ID",
-    "FINALIZE_ID",
+    "UnknownToolError",
+    "__version__",
+    "make_dispatcher",
+    "parse_planner_output",
+    "react_finalizer",
+    "react_planner",
+    "react_router",
+    "register_react_components",
+    "state",
 ]

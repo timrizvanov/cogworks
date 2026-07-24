@@ -227,6 +227,6 @@ Because every piece is a registry id, you customize by re-registering:
 - **Different output shaping:** register your own `react.finalize` to match a
   richer `output.schema.json`.
 
-The ReAct **pattern** (`patterns/react-agent-pattern/`) and its
-`conditional_edges` are unchanged by any of these swaps — only the bound
+The ReAct **pattern** (bundled as `cogworks/patterns/react-agent-pattern/`) and
+its `conditional_edges` are unchanged by any of these swaps — only the bound
 component ids change.

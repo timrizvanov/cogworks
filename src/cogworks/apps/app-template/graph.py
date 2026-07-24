@@ -17,11 +17,12 @@ from typing import Any
 
 from cogworks.engine import assemble
 from cogworks.model_provider import resolve_model_client
+from cogworks.patterns import get_pattern_dir
 from cogworks.tool_registry import ToolRegistry
 
-# Resolve folders relative to this file so the app is location-independent.
+# Resolve the app dir relative to this file so the app is location-independent.
+# The pattern ships as a bundled resource, resolved lazily in build_graph().
 _APP_DIR = Path(__file__).parent
-_PATTERN_DIR = _APP_DIR.parents[1] / "patterns" / "skeleton-pattern"
 
 
 # --- Components -------------------------------------------------------------
@@ -99,7 +100,10 @@ def build_graph():
     Falls back to the in-process runtime otherwise.
     """
     registry = build_registry()
-    plan = assemble(str(_APP_DIR), str(_PATTERN_DIR), registry=registry)
+    # assemble() reads all manifests eagerly, so the bundled pattern context only
+    # needs to stay open for the duration of assembly.
+    with get_pattern_dir("skeleton-pattern") as pattern_dir:
+        plan = assemble(str(_APP_DIR), str(pattern_dir), registry=registry)
 
     from cogworks.langgraph_runtime import LangGraphRuntime, is_available
 

@@ -121,8 +121,7 @@ def _coerce_to_dict(raw: str | dict[str, Any]) -> dict[str, Any]:
     # Strip a ```json ... ``` (or bare ``` ... ```) fence if present.
     if text.startswith("```"):
         text = text.split("\n", 1)[-1] if "\n" in text else text[3:]
-        if text.endswith("```"):
-            text = text[: -3]
+        text = text.removesuffix("```")
         text = text.strip()
         if text.startswith("json"):
             text = text[4:].strip()

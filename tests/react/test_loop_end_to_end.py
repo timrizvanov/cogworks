@@ -9,10 +9,11 @@ import pytest
 
 from cogworks.engine import assemble_with_registry
 from cogworks.execution import InProcessRuntime
+from cogworks.patterns import get_pattern_dir
 
 _ROOT = Path(__file__).resolve().parents[2]
 _APP_DIR = _ROOT / "apps" / "react-agent-example"
-_PATTERN_DIR = _ROOT / "patterns" / "react-agent-pattern"
+_PATTERN_NAME = "react-agent-pattern"
 
 
 def _load_graph_module():
@@ -27,7 +28,8 @@ def _load_graph_module():
 def test_inprocess_loop_reaches_final_answer():
     graph = _load_graph_module()
     registry = graph.build_registry()
-    plan, registry = assemble_with_registry(str(_APP_DIR), str(_PATTERN_DIR), registry)
+    with get_pattern_dir(_PATTERN_NAME) as pattern_dir:
+        plan, registry = assemble_with_registry(str(_APP_DIR), str(pattern_dir), registry)
 
     final = InProcessRuntime(plan, registry).run(
         {"input": "add 2 and 3 then multiply by 4"}, {}
@@ -41,7 +43,8 @@ def test_inprocess_loop_reaches_final_answer():
 def test_loop_records_action_and_observation_messages():
     graph = _load_graph_module()
     registry = graph.build_registry()
-    plan, registry = assemble_with_registry(str(_APP_DIR), str(_PATTERN_DIR), registry)
+    with get_pattern_dir(_PATTERN_NAME) as pattern_dir:
+        plan, registry = assemble_with_registry(str(_APP_DIR), str(pattern_dir), registry)
 
     final = InProcessRuntime(plan, registry).run({"input": "compute"}, {})
 
@@ -53,10 +56,10 @@ def test_loop_records_action_and_observation_messages():
 
 def test_iteration_cap_forces_termination():
     """A planner that never finishes still terminates at the cap."""
+    from cogworks.tool_registry import ToolRegistry
     from cogworks_react import register_react_components
     from cogworks_react.contracts import Action
     from cogworks_react.planner import react_planner
-    from cogworks.tool_registry import ToolRegistry
 
     registry = ToolRegistry()
     register_react_components(registry, allowed=["text.echo"])
@@ -67,7 +70,8 @@ def test_iteration_cap_forces_termination():
     registry.register("react.planner", lambda s, c: react_planner(s, {**c, "plan_fn": never_finish}))
     registry.register("text.echo", lambda s, c: {"echo": c.get("arguments", {}).get("text")})
 
-    plan, registry = assemble_with_registry(str(_APP_DIR), str(_PATTERN_DIR), registry)
+    with get_pattern_dir(_PATTERN_NAME) as pattern_dir:
+        plan, registry = assemble_with_registry(str(_APP_DIR), str(pattern_dir), registry)
     final = InProcessRuntime(plan, registry, max_steps=100).run({"input": "loop"}, {})
 
     assert final["route"] == "finish"
@@ -85,7 +89,8 @@ def test_langgraph_loop_matches_inprocess_if_available():
 
     graph = _load_graph_module()
     registry = graph.build_registry()
-    plan, registry = assemble_with_registry(str(_APP_DIR), str(_PATTERN_DIR), registry)
+    with get_pattern_dir(_PATTERN_NAME) as pattern_dir:
+        plan, registry = assemble_with_registry(str(_APP_DIR), str(pattern_dir), registry)
 
     app = LangGraphRuntime(plan, registry).compile()
     final = app.invoke({"input": "add 2 and 3 then multiply by 4"})

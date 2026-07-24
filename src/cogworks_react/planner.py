@@ -24,9 +24,9 @@ from typing import Any
 
 from cogworks.model_provider import resolve_model_client
 
+from . import state as react_state
 from .contracts import Action, FinalAnswer, parse_planner_output
 from .errors import MalformedActionError
-from . import state as react_state
 
 #: Default instruction appended to the app prompt so the model knows the
 #: exact JSON contract the parser expects.

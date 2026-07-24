@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from cogworks_react.router import react_router
 from cogworks_react.finalizer import react_finalizer
+from cogworks_react.router import react_router
 
 
 def test_router_preserves_act_under_cap():

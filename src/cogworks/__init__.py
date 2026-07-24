@@ -26,6 +26,6 @@ CONTRACTS_VERSION = "metadata/v5"
 
 # Public surface. Kept small on purpose — these are the plug points.
 __all__ = [
-    "__version__",
     "CONTRACTS_VERSION",
+    "__version__",
 ]

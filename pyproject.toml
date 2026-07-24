@@ -36,6 +36,20 @@ cogworks = "cogworks.engine:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"cogworks.patterns" = ["*/*.yaml"]
+"cogworks.apps" = [
+    "app-template/*.yaml",
+    "app-template/*.py",
+    "app-template/agents/*.yaml",
+    "app-template/runtimes/*.yaml",
+    "app-template/schemas/*.json",
+    "app-template/tools/*.yaml",
+]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["**/__pycache__/*", "**/*.py[cod]"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py310"

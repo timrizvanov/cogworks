@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from cogworks.tool_registry import ToolRegistry
-
 from cogworks_react.dispatcher import make_dispatcher
 
 

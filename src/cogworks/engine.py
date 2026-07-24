@@ -184,11 +184,18 @@ def run(
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point (see pyproject [project.scripts])."""
     import json
+    from contextlib import ExitStack
 
     parser = argparse.ArgumentParser(prog="cogworks", description=__doc__)
-    parser.add_argument("--app", default="apps/app-template", help="app manifest folder")
     parser.add_argument(
-        "--pattern", default="patterns/skeleton-pattern", help="pattern folder"
+        "--app",
+        default=None,
+        help="app manifest folder (defaults to the bundled starter app)",
+    )
+    parser.add_argument(
+        "--pattern",
+        default=None,
+        help="pattern folder (defaults to the bundled skeleton pattern)",
     )
     parser.add_argument(
         "--runtime",
@@ -213,20 +220,40 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if args.assemble_only:
-        plan = assemble(args.app, args.pattern)
-        print(f"Assembled plan: entry={plan.entry!r}, nodes={list(plan.nodes)}")
-        for edge in plan.edges:
-            cond = f"  when: {edge.condition}" if edge.condition else ""
-            print(f"  edge: {edge.source} -> {edge.target}{cond}")
-        return 0
+    # Resolve app/pattern folders. An omitted argument falls back to a bundled
+    # package resource; an explicit argument is treated as a filesystem path.
+    # Bundled resources are materialized inside an ExitStack whose contexts stay
+    # open through assembly/execution (dynamic imports read from these paths).
+    with ExitStack() as stack:
+        if args.app is not None:
+            app_dir = args.app
+        else:
+            from .apps import get_app_template_dir
 
-    if args.state:
-        state = json.loads(args.state)
-    else:
-        state = {"input": args.input if args.input is not None else "hello pattern"}
+            app_dir = str(stack.enter_context(get_app_template_dir()))
 
-    final = run(args.app, args.pattern, state, runtime=args.runtime)
+        if args.pattern is not None:
+            pattern_dir = args.pattern
+        else:
+            from .patterns import get_pattern_dir
+
+            pattern_dir = str(stack.enter_context(get_pattern_dir("skeleton-pattern")))
+
+        if args.assemble_only:
+            plan = assemble(app_dir, pattern_dir)
+            print(f"Assembled plan: entry={plan.entry!r}, nodes={list(plan.nodes)}")
+            for edge in plan.edges:
+                cond = f"  when: {edge.condition}" if edge.condition else ""
+                print(f"  edge: {edge.source} -> {edge.target}{cond}")
+            return 0
+
+        if args.state:
+            state = json.loads(args.state)
+        else:
+            state = {"input": args.input if args.input is not None else "hello pattern"}
+
+        final = run(app_dir, pattern_dir, state, runtime=args.runtime)
+
     print(json.dumps(final, indent=2, default=str))
     return 0
 

@@ -28,24 +28,24 @@ schemas/       → input/output JSON Schema contracts
 ## Project structure
 
 ```
-apps/app-template/            # copy this folder to make a new app
-  agents/agent.yaml           # agent component definition
-  runtimes/langgraph.yaml     # optional LangGraph binding
-  schemas/input.schema.json   # input contract
-  schemas/output.schema.json  # output contract
-  tools/tool.yaml             # tool component definition
-  app.yaml                    # slot fills + runtime + settings
-  graph.py                    # component impls + LangGraph graph factory
 apps/meta-loop/               # deterministic manifest-mutation harness example
 apps/react-agent-example/     # ReAct loop example (planner + tools)
 docs/component-api.md         # the single component contract (read this)
-patterns/
-  skeleton-pattern/           # minimal reusable skeleton
-  best-of-n-pattern/          # sample, score, select, finalize
-  retry-with-critique-pattern/# retry after critique, or finalize
-  self-consistency-pattern/   # independent samples aggregated to consensus
-  react-agent-pattern/        # reason -> act -> observe loop
 src/cogworks/                 # the runtime (framework-agnostic core)
+  apps/app-template/          # bundled starter app (copy it to make a new app)
+    agents/agent.yaml         # agent component definition
+    runtimes/langgraph.yaml   # optional LangGraph binding
+    schemas/input.schema.json # input contract
+    schemas/output.schema.json# output contract
+    tools/tool.yaml           # tool component definition
+    app.yaml                  # slot fills + runtime + settings
+    graph.py                  # component impls + LangGraph graph factory
+  patterns/                   # bundled reusable patterns (package resources)
+    skeleton-pattern/         # minimal reusable skeleton
+    best-of-n-pattern/        # sample, score, select, finalize
+    retry-with-critique-pattern/# retry after critique, or finalize
+    self-consistency-pattern/ # independent samples aggregated to consensus
+    react-agent-pattern/      # reason -> act -> observe loop
   loader.py                   # read/merge manifests
   model_provider.py           # model manifest normalization and lazy clients
   tool_registry.py            # register/lookup components (plug points + traces)
@@ -123,17 +123,32 @@ cogworks --runtime langgraph --input "via adapter"
 # Inspect the compiled plan without executing:
 cogworks --assemble-only
 
-# Or run the app's LangGraph graph factory directly:
-python apps/app-template/graph.py
+# Or run the bundled starter app's LangGraph graph factory directly:
+python src/cogworks/apps/app-template/graph.py
 ```
 
-CLI flags: `--app` (default `apps/app-template`), `--pattern`
-(default `patterns/skeleton-pattern`), `--input`, `--state`, `--runtime`,
-`--assemble-only`.
+CLI flags: `--app`, `--pattern`, `--input`, `--state`, `--runtime`,
+`--assemble-only`. When `--app`/`--pattern` are omitted, the CLI uses the
+bundled starter app and skeleton pattern shipped inside the installed package
+(no source checkout required); passing either flag treats it as a filesystem
+path. Bundled patterns and apps are also available programmatically via
+`cogworks.patterns.get_pattern_dir(name)` and
+`cogworks.apps.get_app_dir(name)` / `get_app_template_dir()`, each a context
+manager yielding a real directory for the duration of the `with` block.
 
 ## Build a new app (plug-and-play)
 
-1. Copy `apps/app-template/` to `apps/<your-app>/`.
+1. Copy the bundled starter app to `apps/<your-app>/`. From a source checkout
+   copy `src/cogworks/apps/app-template/`; from an installed package, materialize
+   it with the bundled API:
+
+   ```python
+   import shutil
+   from cogworks.apps import get_app_template_dir
+
+   with get_app_template_dir() as template:
+       shutil.copytree(template, "apps/<your-app>")
+   ```
 2. Edit `app.yaml` → point each slot in `fills` at your component ids.
 3. Add/adjust components under `agents/` and `tools/` and implement them in
    `graph.py`.
