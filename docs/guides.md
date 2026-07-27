@@ -16,6 +16,7 @@ Everything a contributor or serious evaluator needs beyond the
 - [Build your own ReAct agent](#build-your-own-react-agent)
 - [Meta-loop harness internals](#meta-loop-harness-internals)
 - [Why `langgraph.json` sits at the repository root](#why-langgraphjson-sits-at-the-repository-root)
+- [Module implementation checklist](#module-implementation-checklist)
 
 ## CLI reference
 
@@ -282,10 +283,12 @@ the root because that runtime's tooling demands it, while each runtime's
 another runtime is added (e.g. AWS AgentCore), its own root descriptor would sit
 alongside `langgraph.json` under the same rule.
 
-## What is implemented
+## Module implementation checklist
 
-The pattern is **runnable end to end** on the in-process runtime and via the
-LangGraph adapter (with transparent fallback). Implemented:
+Unlike the README's pitch-level "Enterprise signals", this is a
+module-by-module map of what is actually built and where it lives — use it when
+reading or extending the source. The pattern is **runnable end to end** on the
+in-process runtime and via the LangGraph adapter (with transparent fallback):
 
 - manifest **loading + validation** (`loader.py`),
 - component **registration** from code and from manifest entrypoints — dotted

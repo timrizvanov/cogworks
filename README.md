@@ -90,13 +90,10 @@ langgraph.json                # LangGraph CLI deployment descriptor (tool-mandat
 tests/                        # unit + end-to-end tests
 ```
 
-## Patterns, ReAct, and the meta-loop
+## Learn more
 
-The core ships several sibling **patterns** (best-of-n, retry-with-critique,
-self-consistency, and a ReAct loop) that share the same runtime and
-`conditional_edges` routing shape — you swap the pattern, not the executor. An
-optional **ReAct layer** (`cogworks_react`) adds a reason→act→observe loop built
-only on the public runtime surface, and the **meta-loop** example shows manifest
-mutation at runtime. Their contracts, build steps, and internals are in
-[`docs/guides.md`](docs/guides.md); the per-component contract is in
+The demo above runs a ReAct agent and the meta-loop; the core also ships
+sibling patterns (best-of-n, retry-with-critique, self-consistency) that swap
+the pattern, not the executor. Contracts, build steps, and internals are in
+[`docs/guides.md`](docs/guides.md), and the per-component contract is in
 [`docs/component-api.md`](docs/component-api.md).
