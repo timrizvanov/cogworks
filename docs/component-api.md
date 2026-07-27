@@ -4,6 +4,9 @@ Every pluggable piece in this pattern â€” agents, tools, selectors, finalizers â
 shares **one contract**. That single contract is what lets you add and remove
 components without touching the runtime.
 
+> For the CLI, app-authoring steps, model/evaluator/tracing details, and ReAct +
+> meta-loop internals, see [`guides.md`](guides.md).
+
 ## The component contract
 
 A component is any callable with this signature:
