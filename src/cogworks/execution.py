@@ -11,20 +11,35 @@ choose the next branch via a conditional edge.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from .conditions import evaluate
 from .engine import Plan
 from .tool_registry import ToolRegistry
 
+# A per-node observability callback. It receives the trace record for each node
+# as it finishes executing. This is the single seam examples use to export
+# traces (e.g. to OpenTelemetry) without the core taking on any dependency.
+OnNode = Callable[[dict[str, Any]], None]
+
 
 class InProcessRuntime:
     """A minimal state-machine executor for a Plan."""
 
-    def __init__(self, plan: Plan, registry: ToolRegistry, max_steps: int = 100) -> None:
+    def __init__(
+        self,
+        plan: Plan,
+        registry: ToolRegistry,
+        max_steps: int = 100,
+        on_node: OnNode | None = None,
+    ) -> None:
         self.plan = plan
         self.registry = registry
         self.max_steps = max_steps
+        # Optional observability hook, invoked once per executed node with that
+        # node's trace record. Zero-dependency: the core never inspects it.
+        self.on_node = on_node
 
     def _next_node(self, current: str, state: dict[str, Any]) -> str | None:
         """Return the id of the next node, or None to stop.
@@ -69,21 +84,29 @@ class InProcessRuntime:
                 patch = component(state, {**config, **node.config})
                 if patch:
                     state.update(patch)
+                record: dict[str, Any] = {
+                    "node": node.id,
+                    "component": node.component_id,
+                    "kind": node.kind,
+                    "failure": None,
+                }
             else:
                 # Scaffold behavior: record that we would have run this node.
                 clean_state = {k: v for k, v in state.items() if k != "_trace"}
-                state.setdefault("_trace", []).append(
-                    {
-                        "node": node.id,
-                        "component": node.component_id,
-                        "kind": node.kind,
-                        "inputs": {"state": clean_state, "config": dict(node.config)},
-                        "outputs": {},
-                        "tokens": {},
-                        "latency_ms": 0.0,
-                        "failure": {"type": "MissingComponent", "message": "stub"},
-                    }
-                )
+                record = {
+                    "node": node.id,
+                    "component": node.component_id,
+                    "kind": node.kind,
+                    "inputs": {"state": clean_state, "config": dict(node.config)},
+                    "outputs": {},
+                    "tokens": {},
+                    "latency_ms": 0.0,
+                    "failure": {"type": "MissingComponent", "message": "stub"},
+                }
+                state.setdefault("_trace", []).append(record)
+
+            if self.on_node is not None:
+                self.on_node(record)
 
             if current in self.plan.terminals:
                 break

@@ -26,7 +26,7 @@ jobs:
         run: pip install -e ".[dev,langgraph]"
 
       - name: Lint
-        run: python -m ruff check src/
+        run: python -m ruff check src/ examples/ tests/
 
       - name: Run test suite (cross-runtime leg exercised)
         run: pytest -q

@@ -32,6 +32,17 @@ dev = [
 demo = [
     "rich>=13.0",
 ]
+# Deps for the standalone examples under examples/. These are apps built ON
+# cogworks; the core never imports them. Each example documents which extra it
+# needs. Install only the one you want, e.g. `pip install -e ".[otel-example]"`.
+otel-example = [
+    "opentelemetry-sdk>=1.20",
+    "opentelemetry-api>=1.20",
+]
+service-example = [
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+]
 
 [project.scripts]
 # CLI entry point for running a pattern against an app manifest.

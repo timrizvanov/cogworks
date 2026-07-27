@@ -34,7 +34,9 @@ from cogworks.engine import assemble
 from cogworks.execution import InProcessRuntime
 from cogworks.patterns import get_pattern_dir
 
-_ROOT = Path(__file__).parent
+# This example lives at examples/01_offline_walkthrough/; the repo root (which
+# holds apps/) is two levels up.
+_ROOT = Path(__file__).resolve().parents[2]
 
 # --- rich, optional ---------------------------------------------------------
 try:
@@ -194,7 +196,7 @@ def _scores_view(trace: list[dict[str, Any]]) -> Any:
     table.add_column(style="bold green")
     best = max(rows) if rows else 0.0
     for i, s in enumerate(rows, start=1):
-        filled = int(round(s * 20))
+        filled = round(s * 20)
         bar = "█" * filled + "░" * (20 - filled)
         color = "green" if s == best else "yellow"
         star = " ★" if s == best else ""

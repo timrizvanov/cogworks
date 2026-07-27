@@ -9,7 +9,7 @@ neutral Plan runs **in-process** (zero deps) or on **LangGraph**, chosen at bind
 time, not baked into your code.
 
 > **The proof:** one neutral Plan yields the **same final state on both
-> runtimes** - asserted by a cross-runtime equivalence test in CI. 89 tests,
+> runtimes** - asserted by a cross-runtime equivalence test in CI. 92 tests,
 > `ruff`-clean, **zero required dependencies** for the core.
 
 ## Why this matters
@@ -23,7 +23,7 @@ slots - you don't touch the executor.
 ## Quickstart
 
 ```bash
-make demo          # installs the demo extra (rich) and runs demo.py
+make demo          # installs the demo extra (rich) and runs the offline walkthrough
 ```
 
 `make demo` runs **two real agent workflows end to end, fully offline (no API
@@ -38,7 +38,13 @@ key)** and renders, for each, the assembled Plan, a live run, and the result:
 Both run the **same neutral Plan and the same runtime** - only the components
 bound to each stage differ, which is the whole point. Output uses
 [`rich`](https://github.com/Textualize/rich); with the base install
-(`pip install -e .`) `python3 demo.py` still runs in plain text.
+(`pip install -e .`) `python3 examples/01_offline_walkthrough/demo.py` still
+runs in plain text.
+
+More runnable examples - a real-model ReAct loop with an offline eval harness,
+an OpenTelemetry trace exporter, and a minimal HTTP service - live under
+[`examples/`](examples/). They are apps built *on* cogworks; the core stays
+zero-dependency and never imports them.
 
 Inspect a Plan without running it (prints entry node, nodes, and each edge with
 its routing condition):
@@ -149,6 +155,7 @@ langgraph`). The difference is the **neutral Plan** in the middle:
 ```
 apps/react-agent-example/     # ReAct loop example (planner + tools)
 apps/meta-loop/               # deterministic manifest-mutation harness example
+examples/                     # standalone apps built ON cogworks (see examples/README.md)
 src/cogworks/                 # framework-agnostic core (loader, engine, runtimes)
   apps/app-template/          # bundled starter app (copy it to make a new app)
   patterns/                   # bundled reusable patterns (skeleton, best-of-n, …)

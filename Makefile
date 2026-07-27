@@ -7,7 +7,7 @@ install:
 # and trace, rendered with rich. Runs fully offline (no API key).
 demo:
 	pip install -e ".[demo]" -q
-	python3 demo.py
+	python3 examples/01_offline_walkthrough/demo.py
 
 test:
 	pytest -q

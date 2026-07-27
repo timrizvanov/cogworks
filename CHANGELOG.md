@@ -22,6 +22,12 @@ package release (a separate axis from the manifest `contracts_version`).
   patterns.
 - Bundled patterns: skeleton, react-agent, best-of-n, retry-with-critique,
   self-consistency.
+- `InProcessRuntime(on_node=...)` - an optional, zero-dependency callback fired
+  once per executed node with its trace record; the seam for exporting traces.
+- `examples/` - standalone apps built on the core: an offline walkthrough, a
+  real-model ReAct loop with an offline eval harness, an OpenTelemetry trace
+  exporter, and a minimal HTTP service. Example deps live in optional extras
+  (`otel-example`, `service-example`), never in the core.
 - MIT `LICENSE`.
 
 ### Changed
