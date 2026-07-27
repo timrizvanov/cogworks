@@ -3,10 +3,10 @@
 A self-contained tour of cogworks that runs **fully offline (no API key)**. For
 two workflows it prints the assembled Plan, a live run, and the result:
 
-- **ReAct agent** — a reason → act → observe loop that solves
+- **ReAct agent**: a reason → act → observe loop that solves
   `add 2 and 3 then multiply by 4`, reaching `20.0` in 3 iterations with 0
   errors.
-- **Meta-loop** — a non-ReAct optimizer that samples candidate configs and
+- **Meta-loop**: a non-ReAct optimizer that samples candidate configs and
   scores them on a rising bar, keeping the best.
 
 Both use the **same neutral Plan and the same runtime**; only the bound

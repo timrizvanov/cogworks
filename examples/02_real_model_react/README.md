@@ -2,18 +2,18 @@
 
 The bundled walkthrough runs the ReAct loop with a deterministic "brain" so it
 works with no API key. This example shows the **same neutral Plan and runtime**
-driven by a real LLM — the model is bound as the planner's `plan_fn`, nothing
+driven by a real LLM: the model is bound as the planner's `plan_fn`, nothing
 else changes. It also ships an **offline eval harness** that exercises the exact
 same parse/route/recover path deterministically, including malformed-output
 recovery.
 
-- `provider.py` — two planner brains: `openai_plan_fn` (calls a real model and
+- `provider.py`: two planner brains: `openai_plan_fn` (calls a real model and
   parses its reply through the core's `parse_planner_output`) and
   `ScriptedProvider` (replays canned raw outputs offline through the *same*
   parser).
-- `run.py` — the live run. **Env-gated**: with no `OPENAI_API_KEY` it prints a
+- `run.py`: the live run. **Env-gated**: with no `OPENAI_API_KEY` it prints a
   skip line and exits 0.
-- `eval.py` — the offline harness. No key required.
+- `eval.py`: the offline harness. No key required.
 
 ## Run
 
@@ -48,7 +48,7 @@ python3 examples/02_real_model_react/run.py
 
 The `malformed_recovers` case feeds the loop invalid model output first; the
 planner records a structured `MalformedActionError` and re-plans, and the run
-still reaches the correct answer — proving recovery rather than a crash.
+still reaches the correct answer, proving recovery rather than a crash.
 
 `run.py` with a key reaches an answer containing `20` for the sample task; with
 no key it prints `skipped (no key)` and exits 0.
@@ -56,7 +56,7 @@ no key it prints `skipped (no key)` and exits 0.
 ## Why this matters
 
 Non-determinism (including malformed model output) is handled at the boundary
-by the core's contract parser and the planner's recovery path — not by ad-hoc
+by the core's contract parser and the planner's recovery path, not by ad-hoc
 `try/except` scattered through app code. Swapping the real model for a scripted
 one is a one-line `plan_fn` change, which is what makes the loop testable
 offline.

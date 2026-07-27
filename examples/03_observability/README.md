@@ -1,7 +1,7 @@
 # 03 · Observability (OpenTelemetry)
 
 Export cogworks' per-node trace to [OpenTelemetry](https://opentelemetry.io/)
-using the core's single observability seam — the `on_node` callback on
+using the core's single observability seam: the `on_node` callback on
 `InProcessRuntime`. It fires once per executed node with that node's trace
 record; this example turns each record into an OTel span.
 
@@ -27,11 +27,11 @@ The run prints the ReAct answer (`The result is 20.0.`) and a line like:
 ```
 exported spans  : 8
 span names      : node:planner, node:dispatch, node:selector, node:planner, ...
-OK — 8 spans exported, one per executed node.
+OK: 8 spans exported, one per executed node.
 ```
 
-One span is emitted for every node the runtime executes — including the nodes
-the ReAct loop revisits on each iteration — so **exported spans == executed
+One span is emitted for every node the runtime executes, including the nodes
+the ReAct loop revisits on each iteration, so **exported spans == executed
 nodes**. Swap `InMemorySpanExporter` for an OTLP
 exporter to send these to a real backend (Jaeger, Tempo, etc.); nothing about
 the core or the Plan changes.

@@ -2,7 +2,7 @@
 
 A minimal HTTP service that serves a cogworks Plan: it assembles the bundled
 ReAct example once at startup and runs it per request. This is a **teaching
-example of how you'd serve a Plan** — it makes no claims about production
+example of how you'd serve a Plan** that makes no claims about production
 traffic, scale, or uptime. It runs fully offline (the bundled app uses a
 deterministic brain, no API key).
 
@@ -11,8 +11,8 @@ does not depend on them.
 
 ## Endpoints
 
-- `POST /run` — body `{"input": "..."}` → `{"result": ..., "iterations": ..., "errors": ...}`
-- `GET /metrics` — a tiny plaintext request counter (swap for `prometheus-client` in a real service)
+- `POST /run`: body `{"input": "..."}` → `{"result": ..., "iterations": ..., "errors": ...}`
+- `GET /metrics`: a tiny plaintext request counter (swap for `prometheus-client` in a real service)
 
 ## Run
 
