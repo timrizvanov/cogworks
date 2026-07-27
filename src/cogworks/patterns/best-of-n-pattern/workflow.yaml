@@ -1,0 +1,31 @@
+# workflow.yaml — best-of-n loop graph.
+
+id: best-of-n-workflow
+pattern: best-of-n-pattern
+
+entry: selector
+
+stages:
+  - id: selector
+    kind: selector
+    component: pattern.selector
+    config:
+      default_route: sample
+
+  - id: task
+    kind: task
+    component: pattern.task
+
+  - id: evaluator
+    kind: evaluator
+    component: pattern.evaluator
+
+  - id: finalize
+    kind: terminal
+    component: pattern.finalize
+
+edges:
+  - from: task
+    to: evaluator
+  - from: evaluator
+    to: selector

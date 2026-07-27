@@ -1,0 +1,18 @@
+# langgraph.yaml — runtime binding for the LangGraph adapter (optional).
+#
+# If langgraph is not installed, the engine falls back to the in-process
+# runtime transparently.
+
+id: langgraph
+adapter: cogworks.langgraph_runtime:LangGraphRuntime
+
+state:
+  type: dict
+
+checkpointer:
+  kind: memory
+
+limits:
+  # ReAct loops several times; give the graph enough recursion headroom above
+  # the app's max_iterations.
+  recursion_limit: 50

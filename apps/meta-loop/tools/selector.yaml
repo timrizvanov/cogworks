@@ -1,0 +1,4 @@
+id: selector.meta
+name: Meta Selector
+kind: selector
+entrypoint: graph.py:meta_selector

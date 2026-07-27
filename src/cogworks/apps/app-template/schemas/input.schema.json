@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic.local/app-template/input.schema.json",
+  "title": "AppTemplateInput",
+  "description": "Contract for the initial state passed into the pattern.",
+  "type": "object",
+  "properties": {
+    "input": {
+      "type": "string",
+      "description": "The user request or task to process."
+    },
+    "route": {
+      "type": "string",
+      "description": "Optional pre-set route consumed by the selector stage.",
+      "enum": ["task", "finalize"]
+    },
+    "context": {
+      "type": "object",
+      "description": "Arbitrary context carried through the run.",
+      "additionalProperties": true
+    }
+  },
+  "required": ["input"],
+  "additionalProperties": true
+}

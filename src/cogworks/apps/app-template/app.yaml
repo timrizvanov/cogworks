@@ -1,0 +1,30 @@
+# app.yaml — a CONCRETE app that fills the skeleton-pattern slots.
+#
+# This is the file you copy and edit to create a new app. It references a
+# pattern and provides a `fills` entry for every required slot, binding each
+# slot to a component id defined under agents/ or tools/.
+
+id: app-template
+name: App Template
+version: 5.0.0
+pattern: skeleton-pattern
+
+# Bind each pattern slot to a concrete component id.
+fills:
+  selector: pattern.selector          # keep the default router, or swap it
+  task: agent.template                # -> agents/agent.yaml (id: agent.template)
+  evaluator: evaluator.template        # -> tools/evaluator.yaml  (id: evaluator.template)
+  finalize: tool.template             # -> tools/tool.yaml   (id: tool.template)
+
+# Which runtime binding to use. See runtimes/langgraph.yaml.
+runtime: langgraph
+
+# Contracts: the JSON Schemas this app promises to honor.
+contracts:
+  input: schemas/input.schema.json
+  output: schemas/output.schema.json
+
+# Free-form settings passed through to components as run config.
+settings:
+  temperature: 0.2
+  max_iterations: 4

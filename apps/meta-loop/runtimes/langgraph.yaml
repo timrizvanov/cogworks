@@ -1,0 +1,4 @@
+id: runtime.langgraph
+name: LangGraph Runtime Binding
+kind: runtime
+runtime: langgraph

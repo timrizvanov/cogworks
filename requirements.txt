@@ -1,0 +1,7 @@
+# Core runtime (framework-agnostic). Keep this minimal so the pattern stays plug-and-play.
+pyyaml>=6.0
+
+# Optional LangGraph adapter. Uncomment (or install with `pip install .[langgraph]`)
+# only when you want to execute the pattern on the LangGraph runtime.
+# langgraph>=0.2
+# langchain-core>=0.3

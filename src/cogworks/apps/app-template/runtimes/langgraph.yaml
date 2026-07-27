@@ -1,0 +1,21 @@
+# langgraph.yaml — runtime binding for the LangGraph adapter.
+#
+# This is OPTIONAL. If langgraph is not installed, the engine falls back to the
+# in-process runtime. These settings are consumed by langgraph_runtime.py.
+
+id: langgraph
+adapter: cogworks.langgraph_runtime:LangGraphRuntime
+
+# State channel definition. LangGraph merges node patches into this state.
+state:
+  type: dict
+  # For typed state, point at a schema instead:
+  # schema: ../schemas/input.schema.json
+
+# Checkpointing / persistence (optional).
+checkpointer:
+  kind: memory            # memory | sqlite | postgres | none
+
+# Recursion / step limits to prevent runaway graphs.
+limits:
+  recursion_limit: 25

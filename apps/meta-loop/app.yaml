@@ -1,0 +1,29 @@
+id: meta-loop
+name: Harness Meta Loop
+version: 5.0.0
+pattern: best-of-n-pattern
+
+fills:
+  selector: selector.meta
+  task: agent.meta.construct_rewrite
+  evaluator: evaluator.meta
+  finalize: finalize.meta
+
+runtime: langgraph
+
+contracts:
+  input: schemas/input.schema.json
+  output: schemas/output.schema.json
+
+settings:
+  max_iterations: 3
+  candidate_task_ids:
+    - agent.template
+    - pattern.task
+  candidate_evaluator_ids:
+    - evaluator.template
+    - pattern.evaluator
+  candidate_finalize_ids:
+    - tool.template
+    - pattern.finalize
+  prompt_seed: "Optimize for concise and useful output."

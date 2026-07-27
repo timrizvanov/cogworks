@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic.local/react-agent-example/output.schema.json",
+  "title": "ReActAgentOutput",
+  "description": "Final state produced by the ReAct finalizer.",
+  "type": "object",
+  "properties": {
+    "result": {
+      "type": "string",
+      "description": "The agent's final answer."
+    },
+    "react": {
+      "type": "object",
+      "description": "Summary of the ReAct run.",
+      "properties": {
+        "iterations": { "type": "integer" },
+        "observations": { "type": "integer" },
+        "errors": { "type": "integer" }
+      }
+    },
+    "messages": {
+      "type": "array",
+      "description": "The ReAct transcript (thought/action/observation/final).",
+      "items": { "type": "object" }
+    }
+  },
+  "required": ["result"],
+  "additionalProperties": true
+}

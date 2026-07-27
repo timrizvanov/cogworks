@@ -1,0 +1,32 @@
+# agent.yaml — an agent component definition.
+#
+# Agents are components with an id, an entrypoint, and a contract. The runtime
+# registers the entrypoint against the id so stages can bind to it.
+
+id: agent.template
+name: Template Agent
+kind: agent
+
+# Path to the callable that implements this agent. Two forms are supported:
+#   "module.path:function"   (an installed/importable package), or
+#   "relative/file.py:function" (resolved against this app's folder).
+# The function signature is: (state: dict, config: dict) -> dict  (state patch).
+entrypoint: graph.py:template_agent
+
+# Tools this agent is allowed to call (ids from tools/*.yaml).
+tools:
+  - tool.template
+
+# Model binding is declarative; the adapter wires it to a provider.
+model:
+  provider: openai            # openai | anthropic | bedrock | ...
+  name: gpt-4o-mini
+  params:
+    temperature: 0.2
+
+# Prompt is a slot too — keep app-specific text out of the pattern.
+prompt: |
+  You are a template agent. Replace this prompt with the app's real behavior.
+
+strategy:
+  output_prefix: ""

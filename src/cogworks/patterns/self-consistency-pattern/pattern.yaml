@@ -1,0 +1,40 @@
+# pattern.yaml — self-consistency search strategy.
+
+id: self-consistency-pattern
+name: Self-Consistency Pattern
+version: 5.0.0
+contracts_version: metadata/v5
+
+description: >
+  Generate multiple independent reasoning paths, score/record each path, and
+  finalize by aggregating the most consistent answer.
+
+slots:
+  - id: selector
+    kind: selector
+    required: false
+    description: Controls sample loop until consensus decision.
+  - id: task
+    kind: task
+    required: true
+    description: Generates one independent reasoning sample.
+  - id: evaluator
+    kind: evaluator
+    required: false
+    description: Scores/records consistency signals for each sample.
+  - id: finalize
+    kind: task
+    required: true
+    description: Aggregates samples into a consensus output.
+
+conditional_edges:
+  - from: selector
+    branches:
+      - when: "state.route == 'sample'"
+        to: task
+      - when: "state.route == 'finalize'"
+        to: finalize
+
+supported_runtimes:
+  - inprocess
+  - langgraph

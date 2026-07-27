@@ -1,0 +1,40 @@
+# pattern.yaml — best-of-n search strategy.
+
+id: best-of-n-pattern
+name: Best-of-N Pattern
+version: 5.0.0
+contracts_version: metadata/v5
+
+description: >
+  Iteratively sample candidates, evaluate each candidate, then finalize when the
+  selector decides enough samples were collected.
+
+slots:
+  - id: selector
+    kind: selector
+    required: false
+    description: Controls sampling loop vs. finalize transition.
+  - id: task
+    kind: task
+    required: true
+    description: Candidate generator for each sample.
+  - id: evaluator
+    kind: evaluator
+    required: false
+    description: Scores each candidate output.
+  - id: finalize
+    kind: task
+    required: true
+    description: Selects and formats the best candidate.
+
+conditional_edges:
+  - from: selector
+    branches:
+      - when: "state.route == 'sample'"
+        to: task
+      - when: "state.route == 'finalize'"
+        to: finalize
+
+supported_runtimes:
+  - inprocess
+  - langgraph

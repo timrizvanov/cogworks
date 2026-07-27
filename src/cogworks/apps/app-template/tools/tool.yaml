@@ -1,0 +1,28 @@
+# tool.yaml — a tool component definition.
+#
+# Tools are pure(ish) capabilities an agent (or a stage) can invoke. They share
+# the same component contract as agents: (state, config) -> state patch.
+
+id: tool.template
+name: Template Tool
+kind: tool
+
+# File-relative entrypoint (resolved against this app's folder). Dotted
+# "module.path:function" is also supported for installed packages.
+entrypoint: graph.py:template_tool
+
+# JSON-Schema-style description of the tool's arguments, used for validation
+# and (optionally) for exposing the tool to an LLM.
+arguments:
+  type: object
+  properties:
+    query:
+      type: string
+      description: The input the tool operates on.
+  required: [query]
+
+returns:
+  type: object
+  properties:
+    result:
+      type: string
