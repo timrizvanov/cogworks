@@ -77,18 +77,34 @@ class LangGraphRuntime:
         return _route
 
     def _node_callable(self, node):
-        """Wrap a registered component so it returns a dict state patch."""
+        """Wrap a registered component to match in-process state semantics.
+
+        The in-process executor keeps one shared state dict and applies each
+        component's patch with ``state.update(patch)``, so accumulated keys
+        (``iteration``, ``observations``, ``messages``) persist across steps.
+
+        LangGraph, with a plain ``StateGraph(dict)`` schema and no per-key
+        reducers, commits only the exact keys a node returns and drops the
+        rest — which silently loses the loop's accumulated state and makes a
+        ReAct loop run forever. To preserve identical behavior we merge the
+        component's patch onto the incoming state and return the whole dict, so
+        every channel carries forward exactly as in-process.
+        """
         if self.registry.has(node.component_id):
             component = self.registry.get(node.component_id)
             config = dict(node.config)
 
             def _run(state: dict[str, Any]) -> dict[str, Any]:
-                return component(state, config) or {}
+                merged = dict(state)
+                patch = component(state, config) or {}
+                merged.update(patch)
+                return merged
 
             return _run
 
         # Unregistered component: no-op that records a stub trace.
         def _stub(state: dict[str, Any]) -> dict[str, Any]:
+            merged = dict(state)
             trace = list(state.get("_trace", []))
             clean_state = {k: v for k, v in state.items() if k != "_trace"}
             trace.append(
@@ -103,7 +119,8 @@ class LangGraphRuntime:
                     "failure": {"type": "MissingComponent", "message": "stub"},
                 }
             )
-            return {"_trace": trace}
+            merged["_trace"] = trace
+            return merged
 
         return _stub
 

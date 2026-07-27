@@ -5,7 +5,11 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from importlib.resources import files
-from importlib.resources.abc import Traversable
+
+try:  # Python 3.11+: the canonical location.
+    from importlib.resources.abc import Traversable
+except ModuleNotFoundError:  # Python 3.10: only available under importlib.abc.
+    from importlib.abc import Traversable
 from pathlib import Path, PureWindowsPath
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
