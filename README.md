@@ -1,4 +1,4 @@
-# cogworks — V.01
+# cogworks — 5.0.0
 
 [![tests](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml/badge.svg)](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml)
 
@@ -57,7 +57,7 @@ Full CLI, app-authoring, and per-component reference live in
 - **Iteration caps:** the ReAct router enforces a hard `max_iterations` loop guard.
 - **Conservative provider resolution:** model clients resolve lazily; assembly stays resilient to import failures.
 
-**Version:** V.01 · **Contracts:** `metadata/v5` · **Runtime:** in-process (default) · LangGraph adapter (optional)
+**Version:** 5.0.0 (package release) · **Contracts:** `metadata/v5` (manifest schema version — a separate axis from the package version) · **Runtime:** in-process (default) · LangGraph adapter (optional)
 
 ## Architecture at a glance
 
@@ -74,6 +74,70 @@ filling the pattern's slots across three manifests — `pattern.yaml` (the
 reusable skeleton and routing shape), `workflow.yaml` (the stage graph), and
 `app.yaml` (the concrete slot fills) — plus the components under `agents/` and
 `tools/` and the `schemas/` contracts. No orchestration code changes.
+
+### The Plan, visualized
+
+`cogworks --visualize mermaid` renders the assembled Plan straight from its
+entry/nodes/edges — diamonds are selectors, stadiums are terminals, and each
+conditional edge carries its routing expression. This is the skeleton pattern
+(`cogworks --visualize mermaid`), so what you see is exactly what the runtime
+will execute:
+
+```mermaid
+flowchart TD
+    selector{"selector<br/><small>pattern.selector</small>"}
+    task["task<br/><small>agent.template</small>"]
+    evaluator["evaluator<br/><small>evaluator.template</small>"]
+    finalize(["finalize<br/><small>tool.template</small>"])
+    _start(( )) --> selector
+    task --> evaluator
+    evaluator --> finalize
+    selector -->|"state.route == 'task'"| task
+    selector -->|"state.route == 'finalize'"| finalize
+```
+
+Use `--visualize dot` for Graphviz output instead.
+
+## Observability
+
+Every run captures a structured, per-node trace: inputs, outputs, token usage,
+latency, and any failure — recorded identically on both runtimes (unregistered
+components emit a `MissingComponent` stub record instead of silently vanishing).
+Surface it with `cogworks --input "hello" --trace-json` (trace goes to stderr,
+the final state to stdout):
+
+```json
+[
+  {
+    "node": "selector",
+    "component": "pattern.selector",
+    "kind": "selector",
+    "inputs": { "state": { "input": "hello" }, "config": { "default_route": "task" } },
+    "outputs": { "route": "task" },
+    "tokens": {},
+    "latency_ms": 0.003,
+    "failure": null
+  }
+]
+```
+
+Because the trace is part of the neutral state, the same records appear whether
+you run in-process or on LangGraph — routing decisions, timings, and failures
+are inspectable without attaching a framework-specific tracer.
+
+## Why not just LangGraph?
+
+LangGraph is a fine executor — and cogworks compiles onto it (`--runtime
+langgraph`). The difference is the **neutral Plan** in the middle:
+
+- **Swap runtimes at bind time.** The same Plan runs in-process (zero deps) or
+  on LangGraph, chosen when you bind, not baked into your code. Adding a third
+  runtime (AgentCore, …) is a new adapter, not a rewrite.
+- **Inspect before you run.** `--visualize` and `--assemble-only` print the
+  exact graph and routing conditions from the IR, so you review what an agent
+  *will* do before executing it.
+- **Compose by manifest, not code.** New agents are slot fills across
+  `pattern`/`workflow`/`app` manifests; the executor never changes.
 
 ## Project structure
 

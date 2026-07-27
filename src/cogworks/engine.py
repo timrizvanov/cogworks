@@ -9,8 +9,6 @@ The engine is the framework-agnostic heart of the runtime. It:
 The Plan is a neutral intermediate representation. The in-process executor
 (execution.py) and the LangGraph adapter (langgraph_runtime.py) both consume
 the same Plan, which is what makes the pattern framework-agnostic.
-
-STUB: plan-building shape is defined; edge/selector resolution is a TODO.
 """
 
 from __future__ import annotations
@@ -56,11 +54,10 @@ class Plan:
 def build_plan(loaded: LoadedPattern, registry: ToolRegistry) -> Plan:
     """Compile manifests + registry into a neutral Plan.
 
-    TODO(scaffold): fully resolve:
-      - workflow.stages -> Node(kind=task|selector|terminal)
-      - workflow.edges + pattern.conditional_edges -> Edge(condition=...)
-      - selector stages -> dynamic routing functions
-      - app.yaml slot fills -> per-node config
+    Resolves workflow.stages into typed Nodes (task/selector/terminal),
+    workflow.edges plus pattern.conditional_edges into conditional Edges,
+    selector stages into dynamic routing, and app.yaml slot fills into
+    per-node config.
     """
     plan = Plan(metadata={"contracts_version": loaded.pattern.get("contracts_version")})
 
@@ -106,6 +103,56 @@ def build_plan(loaded: LoadedPattern, registry: ToolRegistry) -> Plan:
             )
 
     return plan
+
+
+def _node_shape(node: Node) -> tuple[str, str]:
+    """Mermaid open/close brackets for a node, chosen by its kind."""
+    if node.kind == "selector":
+        return "{", "}"  # decision diamond
+    if node.kind == "terminal":
+        return "([", "])"  # stadium/terminal
+    return "[", "]"  # task/default rectangle
+
+
+def plan_to_mermaid(plan: Plan) -> str:
+    """Render a Plan as a Mermaid flowchart (entry, nodes, and routed edges).
+
+    Node shape encodes kind (diamond=selector, stadium=terminal, box=task) and
+    each conditional edge is labeled with its routing expression, so the diagram
+    reflects exactly what the runtimes will do.
+    """
+    lines = ["flowchart TD"]
+    for node in plan.nodes.values():
+        open_b, close_b = _node_shape(node)
+        label = f"{node.id}<br/><small>{node.component_id}</small>"
+        lines.append(f'    {node.id}{open_b}"{label}"{close_b}')
+    if plan.entry:
+        lines.append(f"    _start(( )) --> {plan.entry}")
+    for edge in plan.edges:
+        if edge.condition:
+            lines.append(f'    {edge.source} -->|"{edge.condition}"| {edge.target}')
+        else:
+            lines.append(f"    {edge.source} --> {edge.target}")
+    return "\n".join(lines)
+
+
+def plan_to_dot(plan: Plan) -> str:
+    """Render a Plan as Graphviz DOT (same information as the Mermaid view)."""
+    shapes = {"selector": "diamond", "terminal": "doubleoctagon"}
+    lines = ["digraph plan {", "    rankdir=TB;", '    node [fontname="monospace"];']
+    for node in plan.nodes.values():
+        shape = shapes.get(node.kind, "box")
+        lines.append(
+            f'    "{node.id}" [shape={shape}, label="{node.id}\\n{node.component_id}"];'
+        )
+    if plan.entry:
+        lines.append('    "_start" [shape=point];')
+        lines.append(f'    "_start" -> "{plan.entry}";')
+    for edge in plan.edges:
+        label = f' [label="{edge.condition}"]' if edge.condition else ""
+        lines.append(f'    "{edge.source}" -> "{edge.target}"{label};')
+    lines.append("}")
+    return "\n".join(lines)
 
 
 def assemble_with_registry(
@@ -218,6 +265,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="assemble and print the plan without executing.",
     )
+    parser.add_argument(
+        "--visualize",
+        choices=["mermaid", "dot"],
+        default=None,
+        help="assemble and emit the plan as a Mermaid or Graphviz DOT graph, then exit.",
+    )
+    parser.add_argument(
+        "--trace-json",
+        action="store_true",
+        help="after running, print the captured per-node trace as JSON to stderr.",
+    )
     args = parser.parse_args(argv)
 
     # Resolve app/pattern folders. An omitted argument falls back to a bundled
@@ -239,6 +297,11 @@ def main(argv: list[str] | None = None) -> int:
 
             pattern_dir = str(stack.enter_context(get_pattern_dir("skeleton-pattern")))
 
+        if args.visualize:
+            plan = assemble(app_dir, pattern_dir)
+            print(plan_to_mermaid(plan) if args.visualize == "mermaid" else plan_to_dot(plan))
+            return 0
+
         if args.assemble_only:
             plan = assemble(app_dir, pattern_dir)
             print(f"Assembled plan: entry={plan.entry!r}, nodes={list(plan.nodes)}")
@@ -253,6 +316,12 @@ def main(argv: list[str] | None = None) -> int:
             state = {"input": args.input if args.input is not None else "hello pattern"}
 
         final = run(app_dir, pattern_dir, state, runtime=args.runtime)
+
+    if args.trace_json:
+        import sys
+
+        trace = final.get("_trace", [])
+        print(json.dumps(trace, indent=2, default=str), file=sys.stderr)
 
     print(json.dumps(final, indent=2, default=str))
     return 0

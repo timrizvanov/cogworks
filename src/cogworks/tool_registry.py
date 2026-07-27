@@ -11,7 +11,8 @@ adding a new capability is literally: write a component + register its id.
 
     registry.get("search.web")  # -> callable
 
-STUB: registration + lookup are real; discovery from manifests is a TODO.
+Registration, lookup, and discovery of components from manifests are all
+supported here.
 """
 
 from __future__ import annotations
@@ -140,7 +141,7 @@ class ToolRegistry:
                     "failure": None,
                 }
                 return _merge_trace(state, patch, event)
-            except Exception as exc:  # pragma: no cover - defensive
+            except Exception as exc:  # noqa: BLE001  # pragma: no cover - defensive
                 latency_ms = round((time.perf_counter() - started) * 1000.0, 3)
                 event = {
                     "node": node_id,

@@ -136,7 +136,7 @@ def resolve_model_client(raw: dict[str, Any] | None) -> ModelClient:
 
         try:
             return _OpenAIClient(spec, OpenAI())
-        except Exception as exc:  # pragma: no cover - defensive fallback
+        except Exception as exc:  # noqa: BLE001  # pragma: no cover - defensive fallback
             return _UnavailableClient(spec, f"openai-init-failed:{exc}")
 
     # Unknown providers degrade to deterministic local behavior.

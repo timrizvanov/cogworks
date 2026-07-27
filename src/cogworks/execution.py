@@ -7,8 +7,6 @@ LangGraph, and so tests can run without heavy dependencies.
 The executor walks nodes starting at `plan.entry`, applies each bound
 component's state patch, and follows the first matching edge. Selector nodes
 choose the next branch via a conditional edge.
-
-STUB: the walk loop is sketched; condition evaluation is a documented TODO.
 """
 
 from __future__ import annotations

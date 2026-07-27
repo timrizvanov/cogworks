@@ -12,7 +12,8 @@ in-process executor (execution.py).
         app = runtime.compile()
         app.invoke(initial_state)
 
-STUB: the compile() mapping is sketched; StateGraph wiring is a TODO.
+compile() maps the neutral Plan onto a LangGraph StateGraph (nodes, edges,
+and conditional routing).
 """
 
 from __future__ import annotations

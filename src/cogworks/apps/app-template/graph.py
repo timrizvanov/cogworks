@@ -6,7 +6,7 @@ This file is where an app's *real* logic lives. It provides:
     (each has the contract: (state, config) -> state patch), and
   - `build_graph()`, the factory LangGraph's CLI loads (see ../../langgraph.json).
 
-Everything here is a STUB you replace per app. The pattern/runtime never needs
+This file is the template you replace per app. The pattern/runtime never needs
 editing — you only change manifests and this file.
 """
 
@@ -28,7 +28,7 @@ _APP_DIR = Path(__file__).parent
 # --- Components -------------------------------------------------------------
 
 def pattern_selector(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
-    """Selector stage: decide the next route. STUB: uses default_route."""
+    """Selector stage: decide the next route (falls back to default_route)."""
     route = state.get("route") or config.get("default_route", "task")
     return {"route": route}
 
@@ -57,7 +57,7 @@ def template_agent(state: dict[str, Any], config: dict[str, Any]) -> dict[str, A
 
 
 def template_tool(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
-    """Finalize stage (tool). STUB: promote draft to the final result."""
+    """Finalize stage (tool): promote the draft to the final result."""
     result = state.get("draft", state.get("input", ""))
     patch: dict[str, Any] = {"result": result}
     if "score" in state:

@@ -25,5 +25,26 @@ jobs:
       - name: Install (core + dev + langgraph)
         run: pip install -e ".[dev,langgraph]"
 
-      - name: Run test suite
+      - name: Lint
+        run: python -m ruff check src/
+
+      - name: Run test suite (cross-runtime leg exercised)
+        run: pytest -q
+
+  # Prove the core runs with zero orchestration deps and the LangGraph adapter
+  # degrades gracefully: same suite, base install, cross-runtime leg skips.
+  test-base-install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install (core + dev only, NO langgraph)
+        run: pip install -e ".[dev]"
+
+      - name: Run test suite (langgraph leg skipped)
         run: pytest -q

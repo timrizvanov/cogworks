@@ -75,7 +75,7 @@ def make_dispatcher(
             patch["pending_action"] = None
             patch["route"] = react_state.ROUTE_ACT
             return patch
-        except Exception as exc:  # tool raised (or surfaced an _error patch)
+        except Exception as exc:  # noqa: BLE001  # tool raised (or surfaced an _error patch)
             err = (
                 exc
                 if isinstance(exc, ToolExecutionError)

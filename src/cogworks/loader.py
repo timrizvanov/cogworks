@@ -14,7 +14,7 @@ Manifest layers (lowest to highest precedence):
     runtimes/*.yaml-> runtime binding (e.g. langgraph)
     schemas/*.json -> input/output JSON Schemas (contracts)
 
-STUB: parsing is real, but validation/merge is left as a documented TODO.
+Parsing, layered merge, and contract validation are all performed here.
 """
 
 from __future__ import annotations

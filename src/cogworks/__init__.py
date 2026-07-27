@@ -1,4 +1,4 @@
-"""cogworks (V.01).
+"""cogworks 5.0.0.
 
 A framework-agnostic, plug-and-play agentic orchestration pattern.
 

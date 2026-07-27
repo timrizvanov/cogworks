@@ -36,12 +36,20 @@ cogworks --runtime langgraph --input "via adapter"
 # Inspect the compiled plan without executing:
 cogworks --assemble-only
 
+# Render the assembled plan as a graph (Mermaid or Graphviz DOT):
+cogworks --visualize mermaid
+cogworks --visualize dot
+
+# Run, and print the per-node trace as JSON to stderr:
+cogworks --input "hello" --trace-json
+
 # Or run the bundled starter app's LangGraph graph factory directly:
 python src/cogworks/apps/app-template/graph.py
 ```
 
 CLI flags: `--app`, `--pattern`, `--input`, `--state`, `--runtime`,
-`--assemble-only`. When `--app`/`--pattern` are omitted, the CLI uses the
+`--assemble-only`, `--visualize {mermaid,dot}`, `--trace-json`. When
+`--app`/`--pattern` are omitted, the CLI uses the
 bundled starter app and skeleton pattern shipped inside the installed package
 (no source checkout required); passing either flag treats it as a filesystem
 path. Bundled patterns and apps are also available programmatically via
