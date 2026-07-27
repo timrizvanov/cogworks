@@ -1,13 +1,58 @@
 # cogworks — V.01
 
+[![tests](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml/badge.svg)](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml)
+
 **cogworks** is a **framework-agnostic, plug-and-play** agentic orchestration
 pattern. Assemble an agent workflow by *adding and removing components* (cogs)
-through declarative manifests — the runtime never changes. Runs standalone
-(in-process) or on **LangGraph** as one runtime, chosen at bind time.
+through declarative manifests — the runtime never changes.
 
-- **Version:** V.01
-- **Contracts:** `metadata/v5`
-- **Runtime:** In-process (default) · LangGraph Adapter (optional)
+## Why this matters
+
+Reusable agent workflows for teams that want **runtime choice** and
+**inspectable plans**. You compose an agent by filling declarative slots, not
+by rewriting orchestration. The same neutral Plan runs **in-process** (zero
+deps) or on **LangGraph** — chosen at bind time, not baked into your code.
+Today's runtimes: **in-process (default) + LangGraph adapter (optional)**.
+
+## Quickstart (60 seconds)
+
+```bash
+make demo          # installs the demo extra (rich) and runs demo.py
+```
+
+`make demo` runs **two real agent workflows end to end, fully offline (no API
+key)** and renders, for each, the assembled Plan, a live run, and the result:
+
+- **ReAct agent** — a reason→act→observe loop shown as a step tree:
+  `calc.add(2, 3) → 5`, `calc.mul(5, 4) → 20`, then ✔ **The result is 20.0**
+  in 3 iterations, 0 errors.
+- **Meta-loop** — a non-ReAct optimizer that samples candidate configs and
+  scores them on a rising bar (0.60 → 0.80 → 1.00★), keeping the best.
+
+Both run the **same neutral Plan and the same runtime** — only the components
+bound to each stage differ, which is the whole point of the pattern. Output uses
+[`rich`](https://github.com/Textualize/rich); with the base install
+(`pip install -e .`) `python3 demo.py` still runs in plain text.
+
+Inspect a Plan without running it (prints entry node, nodes, and each edge with
+its routing condition):
+
+```bash
+cogworks --app apps/react-agent-example \
+         --pattern src/cogworks/patterns/react-agent-pattern \
+         --assemble-only
+```
+
+## Enterprise signals (already in the repo)
+
+- **Contracts:** input/output JSON Schema per app (`schemas/`), validated at assemble time.
+- **Deterministic fallback:** LangGraph runtime transparently falls back to in-process when the dep is absent.
+- **Traceability:** every stage carries `_trace_*` config; unbound stages emit structured trace records.
+- **Runtime isolation:** one neutral `Plan` consumed by two runtimes; app code never imports an orchestrator.
+- **Iteration caps:** ReAct router enforces a hard `max_iterations` loop guard.
+- **Conservative provider resolution:** model clients resolve lazily; assembly stays resilient to import failures.
+
+- **Version:** V.01 · **Contracts:** `metadata/v5` · **Runtime:** In-process (default) · LangGraph Adapter (optional)
 
 ## What makes it reusable
 

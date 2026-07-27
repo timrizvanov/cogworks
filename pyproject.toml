@@ -28,6 +28,10 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.5",
 ]
+# The demo renderer uses rich for a polished terminal view. Core never needs it.
+demo = [
+    "rich>=13.0",
+]
 
 [project.scripts]
 # CLI entry point for running a pattern against an app manifest.
