@@ -203,13 +203,13 @@ on the shared state dict:
 
 ```bash
 pip install -e .                       # the ReAct layer ships with the core
-python apps/react-agent-example/graph.py
+python apps/react-agent/graph.py
 # -> The result is 20.0.
 #    iterations: 3
 
 # Or via the CLI, pointing at the ReAct app + pattern:
 cogworks \
-  --app apps/react-agent-example \
+  --app apps/react-agent \
   --pattern patterns/react-agent-pattern \
   --input "add 2 and 3 then multiply by 4"
 ```
@@ -221,7 +221,7 @@ model return the JSON contract - the planner already parses it (including
 
 ## Build your own ReAct agent
 
-1. Copy `apps/react-agent-example/` to `apps/<your-app>/`.
+1. Copy `apps/react-agent/` to `apps/<your-app>/`.
 2. Register your tools and the ReAct components in `graph.py`:
 
    ```python
@@ -314,8 +314,8 @@ in-process runtime and via the LangGraph adapter (with transparent fallback):
 - sibling search patterns for best-of-n, critique-based retry, and
   self-consistency (`patterns/`),
 - an optional **ReAct layer** (`src/cogworks_react/`) with a reusable
-  pattern (`patterns/react-agent-pattern/`), a runnable example
-  (`apps/react-agent-example/`), and tests (`tests/react/`), built only on the
+  pattern (`patterns/react-agent-pattern/`), a reusable app
+  (`apps/react-agent/`), and tests (`tests/react/`), built only on the
   neutral core so the runtime stays methodology-agnostic,
 - the deterministic meta-loop harness that patches manifests per iteration
   (`apps/meta-loop/`),

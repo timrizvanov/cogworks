@@ -50,7 +50,7 @@ Inspect a Plan without running it (prints entry node, nodes, and each edge with
 its routing condition):
 
 ```bash
-cogworks --app apps/react-agent-example \
+cogworks --app apps/react-agent \
          --pattern src/cogworks/patterns/react-agent-pattern \
          --assemble-only
 ```
@@ -153,7 +153,7 @@ langgraph`). The difference is the **neutral Plan** in the middle:
 ## Project structure
 
 ```
-apps/react-agent-example/     # ReAct loop example (planner + tools)
+apps/react-agent/             # reusable ReAct app (planner + tools)
 apps/meta-loop/               # deterministic manifest-mutation harness example
 examples/                     # standalone apps built ON cogworks (see examples/README.md)
 src/cogworks/                 # framework-agnostic core (loader, engine, runtimes)

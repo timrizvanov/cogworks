@@ -71,7 +71,7 @@ CASES: list[Case] = [
 
 def _build(plan_fn: Callable[..., Any]):
     """Assemble the ReAct app with `react.planner` bound to `plan_fn`."""
-    app_dir = _ROOT / "apps" / "react-agent-example"
+    app_dir = _ROOT / "apps" / "react-agent"
     sys.path.insert(0, str(app_dir))
     import importlib
 

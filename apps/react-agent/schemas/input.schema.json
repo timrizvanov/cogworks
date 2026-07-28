@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://agentic.local/react-agent-example/input.schema.json",
+  "$id": "https://agentic.local/react-agent/input.schema.json",
   "title": "ReActAgentInput",
   "description": "Initial state passed into the ReAct loop.",
   "type": "object",

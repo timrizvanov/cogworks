@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://agentic.local/react-agent-example/output.schema.json",
+  "$id": "https://agentic.local/react-agent/output.schema.json",
   "title": "ReActAgentOutput",
   "description": "Final state produced by the ReAct finalizer.",
   "type": "object",

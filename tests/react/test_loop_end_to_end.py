@@ -12,7 +12,7 @@ from cogworks.execution import InProcessRuntime
 from cogworks.patterns import get_pattern_dir
 
 _ROOT = Path(__file__).resolve().parents[2]
-_APP_DIR = _ROOT / "apps" / "react-agent-example"
+_APP_DIR = _ROOT / "apps" / "react-agent"
 _PATTERN_NAME = "react-agent-pattern"
 
 

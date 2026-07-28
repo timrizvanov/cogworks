@@ -1,7 +1,7 @@
 """Cross-runtime equivalence: the same neutral Plan on two runtimes.
 
 This is the test that turns "framework-agnostic" from a claim into a proof. It
-assembles the react-agent-example once, then runs the identical Plan on the
+assembles the react-agent app once, then runs the identical Plan on the
 in-process executor and (when installed) on the LangGraph adapter, and asserts
 the two final states are identical after stripping nondeterministic keys.
 
@@ -25,7 +25,7 @@ from cogworks.langgraph_runtime import LangGraphRuntime, is_available
 from cogworks.patterns import get_pattern_dir
 
 _ROOT = Path(__file__).resolve().parents[1]
-_APP_DIR = _ROOT / "apps" / "react-agent-example"
+_APP_DIR = _ROOT / "apps" / "react-agent"
 _TASK = "add 2 and 3 then multiply by 4"
 
 # Keys whose values are timing/environment-dependent and must be ignored when
@@ -34,7 +34,7 @@ _NONDETERMINISTIC = {"_trace"}
 
 
 def _load_react_graph():
-    """Import the react-agent-example graph module (provides build_registry)."""
+    """Import the react-agent graph module (provides build_registry)."""
     if str(_APP_DIR) not in sys.path:
         sys.path.insert(0, str(_APP_DIR))
     return importlib.import_module("graph")

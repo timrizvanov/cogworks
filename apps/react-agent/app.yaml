@@ -4,8 +4,8 @@
 # to a component id defined under agents/ or tools/, and lists the tools the
 # planner is allowed to call.
 
-id: react-agent-example
-name: ReAct Agent Example
+id: react-agent
+name: ReAct Agent
 version: 5.0.0
 pattern: react-agent-pattern
 

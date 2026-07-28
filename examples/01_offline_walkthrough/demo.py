@@ -141,13 +141,13 @@ def _react_transcript(messages: list[dict[str, Any]]) -> Any:
 
 
 def demo_react() -> None:
-    sys.path.insert(0, str(_ROOT / "apps" / "react-agent-example"))
+    sys.path.insert(0, str(_ROOT / "apps" / "react-agent"))
     import importlib
 
     react = importlib.import_module("graph")
     task = "add 2 and 3 then multiply by 4"
 
-    plan, registry = _assemble(_ROOT / "apps" / "react-agent-example", "react-agent-pattern",
+    plan, registry = _assemble(_ROOT / "apps" / "react-agent", "react-agent-pattern",
                                react.build_registry)
 
     _rule("ReAct agent · Plan", "cyan")

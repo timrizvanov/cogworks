@@ -39,7 +39,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 def _build_runtime() -> InProcessRuntime:
     """Assemble the bundled ReAct example Plan once, at startup."""
-    app_dir = _ROOT / "apps" / "react-agent-example"
+    app_dir = _ROOT / "apps" / "react-agent"
     sys.path.insert(0, str(app_dir))
     import importlib
 

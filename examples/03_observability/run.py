@@ -74,7 +74,7 @@ def main() -> int:
     tracer, memory = _make_exporter()
 
     # Reuse the bundled ReAct example app so the Plan and node count are real.
-    app_dir = _ROOT / "apps" / "react-agent-example"
+    app_dir = _ROOT / "apps" / "react-agent"
     sys.path.insert(0, str(app_dir))
     import importlib
 

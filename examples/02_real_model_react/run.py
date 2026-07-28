@@ -38,7 +38,7 @@ TASK = "add 2 and 3 then multiply by 4"
 
 def _build(plan_fn: Any):
     """Assemble the ReAct app with `react.planner` bound to `plan_fn`."""
-    app_dir = _ROOT / "apps" / "react-agent-example"
+    app_dir = _ROOT / "apps" / "react-agent"
     sys.path.insert(0, str(app_dir))
     import importlib
 
