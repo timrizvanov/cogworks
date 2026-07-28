@@ -91,7 +91,20 @@ class _UnavailableClient(_MockClient):
         return ModelResult(text=result.text, usage=usage)
 
 
+# Params that configure the client/transport rather than the completion call.
+# They are stripped from the per-request options before hitting the API.
+_CLIENT_ONLY_PARAMS = frozenset({"base_url", "api_key"})
+
+
 class _OpenAIClient:
+    """OpenAI-compatible chat client.
+
+    Works for the OpenAI API directly and for any OpenAI-compatible endpoint
+    (e.g. a LiteLLM proxy) when the underlying client is constructed with a
+    ``base_url``. ``spec.name`` is the model or capability alias handed to the
+    endpoint verbatim.
+    """
+
     def __init__(self, spec: ModelSpec, client: Any) -> None:
         self.spec = spec
         self._client = client
@@ -102,7 +115,9 @@ class _OpenAIClient:
             {"role": "user", "content": user_input},
         ]
         options: dict[str, Any] = {"model": self.spec.name, "messages": messages}
-        options.update(self.spec.params)
+        # Forward only completion params; client-only keys (base_url/api_key)
+        # configure the transport, not the request.
+        options.update({k: v for k, v in self.spec.params.items() if k not in _CLIENT_ONLY_PARAMS})
 
         response = self._client.chat.completions.create(**options)
         text = response.choices[0].message.content or ""
@@ -139,5 +154,49 @@ def resolve_model_client(raw: dict[str, Any] | None) -> ModelClient:
         except Exception as exc:  # noqa: BLE001  # pragma: no cover - defensive fallback
             return _UnavailableClient(spec, f"openai-init-failed:{exc}")
 
+    if spec.provider in ("gateway", "litellm"):
+        return _resolve_gateway_client(spec)
+
     # Unknown providers degrade to deterministic local behavior.
     return _MockClient(spec)
+
+
+def _resolve_gateway_client(spec: ModelSpec) -> ModelClient:
+    """Resolve a `gateway`/`litellm` model to an OpenAI-compatible proxy client.
+
+    A single OpenAI-compatible endpoint (e.g. a privately deployed LiteLLM
+    proxy) fronts many non-OpenAI upstreams. ``spec.name`` is the logical model
+    or capability alias (e.g. ``fast``, ``reasoning``) the proxy routes on.
+
+    Config precedence (highest first):
+      - ``base_url`` / ``api_key`` from ``spec.params``,
+      - env ``COGWORKS_GATEWAY_BASE_URL`` / ``COGWORKS_GATEWAY_API_KEY``,
+      - env ``OPENAI_BASE_URL`` / ``OPENAI_API_KEY``.
+
+    A dummy key is used when none is supplied, since local proxies often accept
+    unauthenticated calls. Resolution degrades gracefully (never raises).
+    """
+    base_url = (
+        spec.params.get("base_url")
+        or os.getenv("COGWORKS_GATEWAY_BASE_URL")
+        or os.getenv("OPENAI_BASE_URL")
+    )
+    if not base_url:
+        return _UnavailableClient(spec, "gateway-base-url-missing")
+
+    try:
+        from openai import OpenAI
+    except ImportError:
+        return _UnavailableClient(spec, "openai-sdk-missing")
+
+    api_key = (
+        spec.params.get("api_key")
+        or os.getenv("COGWORKS_GATEWAY_API_KEY")
+        or os.getenv("OPENAI_API_KEY")
+        or "sk-no-key-required"  # local proxies commonly ignore the key
+    )
+
+    try:
+        return _OpenAIClient(spec, OpenAI(base_url=str(base_url), api_key=str(api_key)))
+    except Exception as exc:  # noqa: BLE001  # pragma: no cover - defensive fallback
+        return _UnavailableClient(spec, f"gateway-init-failed:{exc}")

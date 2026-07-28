@@ -32,6 +32,12 @@ dev = [
 demo = [
     "rich>=13.0",
 ]
+# The `gateway`/`litellm` model provider talks to an OpenAI-compatible endpoint
+# (e.g. a LiteLLM proxy) via the openai SDK. Optional: the core degrades to a
+# deterministic client when the SDK is absent.
+gateway = [
+    "openai>=1.0",
+]
 # Deps for the standalone examples under examples/. These are apps built ON
 # cogworks; the core never imports them. Each example documents which extra it
 # needs. Install only the one you want, e.g. `pip install -e ".[otel-example]"`.

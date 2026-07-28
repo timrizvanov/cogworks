@@ -65,7 +65,7 @@ Full CLI, app-authoring, and per-component reference live in
 - **Traceability:** every stage carries `_trace_*` config; unbound stages emit structured trace records.
 - **Runtime isolation:** one neutral `Plan` consumed by two runtimes; app code never imports an orchestrator.
 - **Iteration caps:** the ReAct router enforces a hard `max_iterations` loop guard.
-- **Conservative provider resolution:** model clients resolve lazily; assembly stays resilient to import failures.
+- **Conservative provider resolution:** model clients resolve lazily; assembly stays resilient to import failures. Provider-agnostic access via an optional `gateway`/`litellm` provider puts local and cloud models (e.g. Ollama + Bedrock) behind one OpenAI-compatible endpoint.
 
 **Version:** 5.0.0 (package release) · **Contracts:** `metadata/v5` (manifest schema version - a separate axis from the package version) · **Runtime:** in-process (default) · LangGraph adapter (optional)
 

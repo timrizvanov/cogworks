@@ -1,0 +1,41 @@
+# litellm.config.yaml — one OpenAI-compatible endpoint fronting two upstreams.
+#
+# This is the model gateway the example's "gateway mode" talks to. Each entry
+# maps a logical *capability alias* (the `model_name` the app requests) to a
+# concrete deployment. The app never names a provider model id — it asks for
+# `fast` or `reasoning`, and the proxy routes.
+#
+# Start it (in its own terminal):
+#
+#     pip install "litellm[proxy]"
+#     export AWS_PROFILE=...            # for the Bedrock upstream
+#     export AWS_REGION=us-east-1
+#     litellm --config examples/02_real_model_react/litellm.config.yaml --port 4000
+#
+# Then point the example at it and run:
+#
+#     export COGWORKS_GATEWAY_BASE_URL=http://localhost:4000
+#     python3 examples/02_real_model_react/run.py
+
+model_list:
+  # `fast` -> a local model served by Ollama (no cloud cost, low latency).
+  # Requires: `ollama pull qwen2.5` and a running `ollama serve`. A ~7B model
+  # follows the planner's strict JSON contract far more reliably than a 1–3B
+  # one; swap in any local model your hardware can host.
+  - model_name: fast
+    litellm_params:
+      model: ollama/qwen2.5:7b
+      api_base: http://localhost:11434
+
+  # `reasoning` -> a cheap hosted model on Amazon Bedrock.
+  # Uses your AWS credentials (AWS_PROFILE / AWS_REGION) via LiteLLM's
+  # bedrock provider. Amazon Nova Micro is a current, low-cost small model,
+  # invoked through its cross-region inference profile (the `us.` prefix).
+  - model_name: reasoning
+    litellm_params:
+      model: bedrock/us.amazon.nova-micro-v1:0
+      aws_region_name: us-east-1
+
+litellm_settings:
+  # Fail fast rather than hang if an upstream is down.
+  request_timeout: 30
