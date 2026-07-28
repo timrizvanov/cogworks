@@ -43,6 +43,36 @@ def has_openai_key() -> bool:
     return bool(os.environ.get("OPENAI_API_KEY"))
 
 
+def gateway_base_url() -> str | None:
+    """The LiteLLM/OpenAI-compatible proxy base URL, if the demo is configured."""
+    return os.environ.get("COGWORKS_GATEWAY_BASE_URL")
+
+
+def make_gateway_plan_fn(alias: str):
+    """Build a `plan_fn` that routes through the LiteLLM gateway on `alias`.
+
+    One OpenAI-compatible endpoint (the proxy) fronts many upstreams; `alias`
+    (e.g. `fast` -> local Ollama, `reasoning` -> Bedrock) is the logical model
+    the proxy routes on. The base URL and key come from the gateway env vars.
+    """
+
+    def gateway_plan_fn(state: dict[str, Any], config: dict[str, Any]) -> Action | FinalAnswer:
+        from openai import OpenAI  # imported lazily so the core/tests never need it
+
+        base_url = gateway_base_url()
+        api_key = os.environ.get("COGWORKS_GATEWAY_API_KEY") or "sk-no-key-required"
+        client = OpenAI(base_url=base_url, api_key=api_key)
+        resp = client.chat.completions.create(
+            model=alias,
+            messages=[{"role": "user", "content": _prompt(state)}],
+            temperature=0,
+        )
+        raw = resp.choices[0].message.content or ""
+        return parse_planner_output(raw)
+
+    return gateway_plan_fn
+
+
 def openai_plan_fn(state: dict[str, Any], config: dict[str, Any]) -> Action | FinalAnswer:
     """A `plan_fn` that calls a real OpenAI chat model and parses its reply.
 

@@ -87,12 +87,39 @@ An agent manifest can declare a `model:` block with `provider`, `name`, and
 `params` (or the legacy `parameters` spelling). The runtime normalizes that
 configuration to a `ModelSpec` and resolves a `ModelClient` lazily.
 
-The only real backend implemented today is `openai`, and it is used only when
-the `openai` SDK and `OPENAI_API_KEY` are available. Otherwise the runtime
-degrades deterministically to `_MockClient` or `_UnavailableClient`, annotating
-usage with `degraded` and `reason`. Unknown providers also use the mock path.
-This allows the in-process runtime to run without an SDK or API key. Provider
-names such as Anthropic and Bedrock are not real backends at this stage.
+Two real backends are implemented today:
+
+- `openai` — used when the `openai` SDK and `OPENAI_API_KEY` are available.
+- `gateway` (alias `litellm`) — an OpenAI-compatible endpoint, e.g. a privately
+  deployed [LiteLLM proxy](https://docs.litellm.ai/docs/routing), that fronts
+  many non-OpenAI upstreams (Bedrock, Anthropic, local Ollama/vLLM, …) behind
+  one internal URL. Here `name` is a **capability alias** (e.g. `fast`,
+  `reasoning`) that the proxy routes on, not a provider model id — so graph code
+  never hard-codes a vendor model. The client reads its `base_url` from
+  `params.base_url`, else `COGWORKS_GATEWAY_BASE_URL`, else `OPENAI_BASE_URL`;
+  and its key from `params.api_key`, else `COGWORKS_GATEWAY_API_KEY`, else
+  `OPENAI_API_KEY` (falling back to a dummy key, since local proxies often
+  ignore it). Requires the optional `openai` SDK: `pip install -e ".[gateway]"`.
+
+A manifest gateway block therefore looks like:
+
+```yaml
+model:
+  provider: gateway   # or: litellm
+  name: reasoning     # capability alias the proxy routes on
+  params:
+    base_url: http://localhost:4000   # optional; env vars also work
+```
+
+When a backend's SDK, key, or (for the gateway) base URL is missing, the runtime
+degrades deterministically to `_MockClient` / `_UnavailableClient`, annotating
+usage with `degraded` and `reason` (e.g. `gateway-base-url-missing`,
+`openai-sdk-missing`). Unknown providers also use the mock path, so the
+in-process runtime always runs without an SDK or credentials.
+
+See [`examples/02_real_model_react`](../examples/02_real_model_react/) for a
+runnable gateway demo that routes a local model and a cheap Bedrock model
+through one LiteLLM proxy.
 
 ## Evaluator strategy and scoring
 
@@ -301,7 +328,8 @@ in-process runtime and via the LangGraph adapter (with transparent fallback):
 - manifest **loading + validation** (`loader.py`),
 - component **registration** from code and from manifest entrypoints - dotted
   `module:fn` or file-relative `graph.py:fn` (`tool_registry.py`),
-- declarative **model normalization** and lazy clients with deterministic
+- declarative **model normalization** and lazy clients (`openai` and a
+  `gateway`/`litellm` OpenAI-compatible proxy provider) with deterministic
   degraded behavior when no supported backend is available (`model_provider.py`),
 - **plan building** with `app.yaml` slot-fill overrides, per-stage trace
   metadata, and pattern `conditional_edges` (`engine.py`),

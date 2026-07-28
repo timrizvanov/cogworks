@@ -132,6 +132,10 @@ def react_planner(state: dict, config: dict) -> dict: ...
 - Produces the next step by either calling a supplied
   `config["plan_fn"](state, config) -> Action | FinalAnswer`, or prompting the
   model resolved from the agent manifest's `model:` block and parsing its text.
+  A `model.provider: gateway` (alias `litellm`) block routes that call through
+  an OpenAI-compatible proxy (e.g. LiteLLM), where `name` is a capability alias
+  (e.g. `fast`, `reasoning`) rather than a vendor model id. See
+  [`guides.md`](guides.md#model-provider-manifests).
 - **Patch on an action:** `{"pending_action": {...}, "route": "act", "messages": [...], "iteration": n}`.
 - **Patch on a final answer:** `{"final_answer": "...", "route": "finish", "pending_action": None, "messages": [...]}`.
 - **Patch on malformed output:** records a `malformed_action` entry in
