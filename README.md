@@ -1,12 +1,12 @@
-# cogworks - 5.0.0
+# cogworks - 0.0.2
 
 [![tests](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml/badge.svg)](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml)
 
 **cogworks** is a **framework-agnostic, plug-and-play** agentic orchestration
 pattern. You assemble an agent workflow by *adding and removing components*
-(cogs) through declarative manifests - the runtime never changes. The same
-neutral Plan runs **in-process** (zero deps) or on **LangGraph**, chosen at bind
-time, not baked into your code.
+(cogs) through declarative manifests, while the runtime itself stays fixed. The
+same neutral Plan runs **in-process** (zero deps) or on **LangGraph**, chosen at
+bind time rather than fixed in your code.
 
 > **The proof:** one neutral Plan yields the **same final state on both
 > runtimes** - asserted by a cross-runtime equivalence test in CI. 92 tests,
@@ -18,7 +18,7 @@ Teams building agents keep rewriting orchestration to switch frameworks or
 inspect what an agent will do. cogworks removes both problems: compose by
 filling declarative slots, get an **inspectable Plan** you can print before you
 run it, and pick the **runtime at bind time**. Build a new agent by filling
-slots - you don't touch the executor.
+slots; the executor stays the same.
 
 ## Quickstart
 
@@ -44,7 +44,7 @@ runs in plain text.
 More runnable examples - a real-model ReAct loop with an offline eval harness,
 an OpenTelemetry trace exporter, and a minimal HTTP service - live under
 [`examples/`](examples/). They are apps built *on* cogworks; the core stays
-zero-dependency and never imports them.
+zero-dependency and independent of them.
 
 Inspect a Plan without running it (prints entry node, nodes, and each edge with
 its routing condition):
@@ -63,7 +63,7 @@ Full CLI, app-authoring, and per-component reference live in
 - **Contracts:** input/output JSON Schema per app (`schemas/`), validated at assemble time.
 - **Deterministic fallback:** LangGraph runtime transparently falls back to in-process when the dep is absent.
 - **Traceability:** every stage carries `_trace_*` config; unbound stages emit structured trace records.
-- **Runtime isolation:** one neutral `Plan` consumed by two runtimes; app code never imports an orchestrator.
+- **Runtime isolation:** one neutral `Plan` consumed by two runtimes, keeping app code decoupled from any orchestrator.
 - **Iteration caps:** the ReAct router enforces a hard `max_iterations` loop guard.
 - **Conservative provider resolution:** model clients resolve lazily; assembly stays resilient to import failures. Provider-agnostic access via an optional `gateway`/`litellm` provider puts local and cloud models (e.g. Ollama + Bedrock) behind one OpenAI-compatible endpoint.
 
@@ -83,7 +83,8 @@ which is what keeps the pattern framework-agnostic. You build a new agent by
 filling the pattern's slots across three manifests - `pattern.yaml` (the
 reusable skeleton and routing shape), `workflow.yaml` (the stage graph), and
 `app.yaml` (the concrete slot fills) - plus the components under `agents/` and
-`tools/` and the `schemas/` contracts. No orchestration code changes.
+`tools/` and the `schemas/` contracts, with the orchestration code staying
+fixed throughout.
 
 ### The Plan, visualized
 
@@ -113,7 +114,8 @@ Use `--visualize dot` for Graphviz output instead.
 
 Every run captures a structured, per-node trace: inputs, outputs, token usage,
 latency, and any failure - recorded identically on both runtimes (unregistered
-components emit a `MissingComponent` stub record instead of silently vanishing).
+components emit a `MissingComponent` stub record, so gaps stay visible in the
+trace).
 Surface it with `cogworks --input "hello" --trace-json` (trace goes to stderr,
 the final state to stdout):
 
@@ -136,19 +138,19 @@ Because the trace is part of the neutral state, the same records appear whether
 you run in-process or on LangGraph - routing decisions, timings, and failures
 are inspectable without attaching a framework-specific tracer.
 
-## Why not just LangGraph?
+## cogworks and LangGraph
 
-LangGraph is a fine executor - and cogworks compiles onto it (`--runtime
-langgraph`). The difference is the **neutral Plan** in the middle:
+LangGraph is a capable executor, and cogworks compiles onto it (`--runtime
+langgraph`). What cogworks adds is a **neutral Plan** in the middle:
 
 - **Swap runtimes at bind time.** The same Plan runs in-process (zero deps) or
-  on LangGraph, chosen when you bind, not baked into your code. Adding a third
-  runtime (AgentCore, …) is a new adapter, not a rewrite.
+  on LangGraph, chosen when you bind the app. Adding a third runtime
+  (AgentCore, …) means writing a new adapter.
 - **Inspect before you run.** `--visualize` and `--assemble-only` print the
   exact graph and routing conditions from the IR, so you review what an agent
   *will* do before executing it.
-- **Compose by manifest, not code.** New agents are slot fills across
-  `pattern`/`workflow`/`app` manifests; the executor never changes.
+- **Compose by manifest.** New agents are slot fills across
+  `pattern`/`workflow`/`app` manifests, and the executor stays the same.
 
 ## Project structure
 

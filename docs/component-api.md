@@ -1,8 +1,8 @@
 # Component API
 
 Every pluggable piece in this pattern - agents, tools, selectors, finalizers -
-shares **one contract**. That single contract is what lets you add and remove
-components without touching the runtime.
+shares **one contract**. That single contract lets you add and remove
+components while the runtime stays fixed.
 
 > For the CLI, app-authoring steps, model/evaluator/tracing details, and ReAct +
 > meta-loop internals, see [`guides.md`](guides.md).
@@ -72,7 +72,7 @@ tools/*.yaml    id:              tool.template     ─┘
 
 The engine resolves each stage's bound id against the registry to get the
 callable. If an id is not registered, the in-process runtime records a `stub`
-trace entry instead of failing (scaffold behavior).
+trace entry and keeps running (scaffold behavior).
 
 ## Adding a new component (plug)
 
@@ -99,15 +99,16 @@ The engine compiles manifests into a runtime-independent `Plan`
   LangGraph `StateGraph`.
 
 This is why the pattern is **framework-agnostic**: components and manifests
-never mention a specific orchestration framework.
+describe only ids and contracts, staying neutral to any specific orchestration
+framework.
 
 ## ReAct components (`cogworks_react`)
 
 The optional `cogworks_react` layer adds ReAct ("Reason + Act") on top of
 the neutral core. Its four components follow the **same** `(state, config) ->
 patch` contract as everything else - they just agree on a small set of
-well-known state keys (see the ReAct state contract in the README). Nothing in
-the core imports this package.
+well-known state keys (see the ReAct state contract in the README). The core
+stays independent of this package.
 
 Register them all with one helper:
 
@@ -139,8 +140,8 @@ def react_planner(state: dict, config: dict) -> dict: ...
 - **Patch on an action:** `{"pending_action": {...}, "route": "act", "messages": [...], "iteration": n}`.
 - **Patch on a final answer:** `{"final_answer": "...", "route": "finish", "pending_action": None, "messages": [...]}`.
 - **Patch on malformed output:** records a `malformed_action` entry in
-  `errors`, clears `pending_action`, and stays on `route="act"` so the loop can
-  recover instead of crashing.
+  `errors`, clears `pending_action`, and stays on `route="act"` so the loop
+  keeps running and can recover on the next turn.
 
 The model contract the planner parses:
 
@@ -172,7 +173,8 @@ dispatch = make_dispatcher(registry, allowed=["search.web"])
   `pending_action`, and sets `route="act"`.
 - **On failure** (unknown tool, bad arguments, or a tool that raised) it records
   a failed `Observation` plus a structured entry in `errors` and still routes
-  back to the planner - failures are data, not crashes.
+  back to the planner, so failures surface as recorded data while the loop
+  keeps running.
 
 Tools invoked here are ordinary components. The registry wrapper catches tool
 exceptions and surfaces them as an `_error` patch; the dispatcher detects that

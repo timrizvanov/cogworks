@@ -159,8 +159,8 @@ documented CLI flag that prints `_trace` directly.
 ## Included search patterns
 
 The repository includes sibling patterns that use the same runtime and the same
-`conditional_edges` routing shape as `skeleton-pattern`. The difference is the
-pattern manifest and the components that fill its slots, not the executor.
+`conditional_edges` routing shape as `skeleton-pattern`. The pattern manifest
+and the components that fill its slots differ; the executor stays the same.
 
 - **`best-of-n-pattern`** samples `N` candidates through `task`, scores them
   through `evaluator`, and uses `selector` to route `sample` back to `task` or
@@ -179,12 +179,11 @@ implementations.
 
 ## ReAct agents (optional layer)
 
-The core runtime is **methodology-neutral**: it knows plans, components, routes,
-and registries - not ReAct. ReAct ("Reason + Act") is added as an **optional
-layer**, `cogworks_react`, that is built only on the public runtime surface
-(components, the registry, the model provider, and `conditional_edges`). Nothing
-in the core imports it, so the framework stays agnostic while ReAct becomes a
-plug-in you opt into.
+The core runtime is **methodology-neutral**: it knows plans, components,
+routes, and registries. ReAct ("Reason + Act") is added as an **optional
+layer**, `cogworks_react`, built only on the public runtime surface
+(components, the registry, the model provider, and `conditional_edges`), which
+keeps the core framework-agnostic while ReAct stays a plug-in you opt into.
 
 ### The loop
 
@@ -292,13 +291,13 @@ plus an iteration counter), not LLM-driven meta-reasoning.
 
 ## Why `langgraph.json` sits at the repository root
 
-`langgraph.json` is **not** part of the framework-agnostic core, and its
-presence at the root is not a sign that the pattern is tied to LangGraph. It is
-the **deployment descriptor required by the LangGraph CLI / LangGraph Platform**
-(`langgraph dev`, `langgraph build`, LangGraph Cloud). Like `pyproject.toml`,
-`package.json`, or a `Dockerfile`, that tool discovers its config by looking in
-the project root, so the file has to live there - it is a tool-mandated entry
-point, not architecture.
+`langgraph.json` sits outside the framework-agnostic core; its presence at the
+root reflects a tooling requirement rather than a dependency on LangGraph. It
+is the **deployment descriptor required by the LangGraph CLI / LangGraph
+Platform** (`langgraph dev`, `langgraph build`, LangGraph Cloud). Like
+`pyproject.toml`, `package.json`, or a `Dockerfile`, that tool discovers its
+config by looking in the project root, so the file lives there as a
+tool-mandated entry point.
 
 It stays deliberately thin: it only declares which graph to expose, its
 dependencies, env file, and Python version, and it delegates all real
@@ -306,11 +305,11 @@ orchestration to the app's `graph.py` factory. The pattern remains
 runtime-neutral:
 
 - The **framework-agnostic core** (`engine.py`, `execution.py`, the neutral
-  `Plan`) never imports LangGraph.
+  `Plan`) stays independent of LangGraph.
 - The **LangGraph binding** you edit lives with each app under
-  `runtimes/langgraph.yaml`, not at the root.
-- LangGraph is an **optional extra** in `pyproject.toml`; the engine runs fully
-  without it.
+  `runtimes/langgraph.yaml`.
+- LangGraph is an **optional extra** in `pyproject.toml`, and the engine runs
+  fully on its own.
 
 The convention is therefore: each runtime's *tool-mandated* entry file lives at
 the root because that runtime's tooling demands it, while each runtime's
@@ -320,10 +319,10 @@ alongside `langgraph.json` under the same rule.
 
 ## Module implementation checklist
 
-Unlike the README's pitch-level "Enterprise signals", this is a
-module-by-module map of what is actually built and where it lives - use it when
-reading or extending the source. The pattern is **runnable end to end** on the
-in-process runtime and via the LangGraph adapter (with transparent fallback):
+This is a module-by-module map of what is built and where it lives - use it
+when reading or extending the source, alongside the README's higher-level
+overview. The pattern is **runnable end to end** on the in-process runtime and
+via the LangGraph adapter (with transparent fallback):
 
 - manifest **loading + validation** (`loader.py`),
 - component **registration** from code and from manifest entrypoints - dotted
