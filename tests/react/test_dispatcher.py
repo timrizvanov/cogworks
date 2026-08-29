@@ -99,3 +99,46 @@ def test_dispatch_no_pending_action_routes_back_to_act():
     patch = dispatch({}, {})
 
     assert patch == {"route": "act"}
+
+
+def test_dispatch_calculator_alias_maps_and_runs_tool():
+    registry = _registry_with_add()
+    dispatch = make_dispatcher(
+        registry,
+        allowed=["calc.add"],
+        calculator_alias={"add": "calc.add"},
+    )
+    state = {
+        "pending_action": {
+            "tool": "calculator",
+            "arguments": {"operation": "add", "numbers": [2, 3]},
+        }
+    }
+
+    patch = dispatch(state, {})
+
+    obs = patch["observations"][-1]
+    assert obs["ok"] is True
+    assert obs["tool"] == "calc.add"
+    assert obs["content"]["sum"] == 5
+
+
+def test_dispatch_calculator_alias_unknown_operation_stays_rejected():
+    registry = _registry_with_add()
+    dispatch = make_dispatcher(
+        registry,
+        allowed=["calc.add"],
+        calculator_alias={"add": "calc.add"},
+    )
+    state = {
+        "pending_action": {
+            "tool": "calculator",
+            "arguments": {"operation": "divide", "numbers": [8, 2]},
+        }
+    }
+
+    patch = dispatch(state, {})
+
+    obs = patch["observations"][-1]
+    assert obs["ok"] is False
+    assert patch["errors"][-1]["type"] == "unknown_tool"

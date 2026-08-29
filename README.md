@@ -1,16 +1,18 @@
-# cogworks - 0.0.2
+# cogworks 5.0.0
 
-[![tests](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml/badge.svg)](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml)
+[![Test workflow status](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml/badge.svg)](https://github.com/timrizvanov/cogworks/actions/workflows/tests.yml)
 
 **cogworks** is a **framework-agnostic, plug-and-play** agentic orchestration
 pattern. You assemble an agent workflow by *adding and removing components*
 (cogs) through declarative manifests, while the runtime itself stays fixed. The
-same neutral Plan runs **in-process** (zero deps) or on **LangGraph**, chosen at
-bind time rather than fixed in your code.
+same neutral Plan runs **in-process** without an orchestration framework or on
+**LangGraph**, chosen at bind time rather than fixed in your code.
 
-> **The proof:** one neutral Plan yields the **same final state on both
-> runtimes** - asserted by a cross-runtime equivalence test in CI. 92 tests,
-> `ruff`-clean, **zero required dependencies** for the core.
+> **The proof:** CI assembles the ReAct manifests for both runtimes and compares
+> their final states after excluding timing-dependent trace data. A second CI
+> job exercises the base installation without LangGraph. PyYAML is the only
+> required package dependency; orchestration frameworks and model SDKs are
+> optional extras.
 
 ## Why this matters
 
@@ -23,68 +25,90 @@ slots; the executor stays the same.
 ## Quickstart
 
 ```bash
-make demo          # installs the demo extra (rich) and runs the offline walkthrough
+make demo
 ```
 
-`make demo` runs **two real agent workflows end to end, fully offline (no API
-key)** and renders, for each, the assembled Plan, a live run, and the result:
+`make demo` runs both maintained demos:
 
-- **ReAct agent** - a reason→act→observe loop shown as a step tree:
-  `calc.add(2, 3) → 5`, `calc.mul(5, 4) → 20`, then ✔ **The result is 20.0**
-  in 3 iterations, 0 errors.
-- **Meta-loop** - a non-ReAct optimizer that samples candidate configs and
-  scores them on a rising bar (0.60 → 0.80 → 1.00★), keeping the best.
+- `make demo-deterministic` runs the meta-loop with plain Python components. It
+  does not resolve or invoke a model client.
+- `make demo-ollama-live` runs the manifest-driven ReAct app with live node,
+  action, observation, and routing output. `make demo-react` is an alias.
 
-Both run the **same neutral Plan and the same runtime** - only the components
-bound to each stage differ, which is the whole point. Output uses
-[`rich`](https://github.com/Textualize/rich); with the base install
-(`pip install -e .`) `python3 examples/01_offline_walkthrough/demo.py` still
-runs in plain text.
+Both demos assemble their apps from manifests through the public Cogworks API.
+See [`examples/`](examples/) for their direct commands.
 
-More runnable examples - a real-model ReAct loop with an offline eval harness,
-an OpenTelemetry trace exporter, and a minimal HTTP service - live under
-[`examples/`](examples/). They are apps built *on* cogworks; the core stays
-zero-dependency and independent of them.
+Run the ReAct app from its manifests:
+
+```bash
+cogworks --app apps/react-agent \
+         --input "add 2 and 3 then multiply by 4"
+```
+
+The planner manifest points directly to Ollama's OpenAI-compatible endpoint.
+Run the local model with live node tracing:
+
+```bash
+ollama pull qwen2.5-coder:7b
+ollama serve                 # keep this running in another terminal
+make demo-ollama-live
+```
+
+`strategy.fallback: demo_chain_v1` in `agents/planner.yaml` supplies the
+arithmetic demo chain when the provider SDK or local endpoint is unavailable,
+or when the model response does not satisfy the JSON action contract.
 
 Inspect a Plan without running it (prints entry node, nodes, and each edge with
 its routing condition):
 
 ```bash
 cogworks --app apps/react-agent \
-         --pattern src/cogworks/patterns/react-agent-pattern \
          --assemble-only
 ```
 
 Full CLI, app-authoring, and per-component reference live in
 [`docs/guides.md`](docs/guides.md) and [`docs/component-api.md`](docs/component-api.md).
 
-## Engineering guarantees
+## Engineering behavior
 
-- **Contracts:** input/output JSON Schema per app (`schemas/`), validated at assemble time.
-- **Deterministic fallback:** LangGraph runtime transparently falls back to in-process when the dep is absent.
-- **Traceability:** every stage carries `_trace_*` config; unbound stages emit structured trace records.
-- **Runtime isolation:** one neutral `Plan` consumed by two runtimes, keeping app code decoupled from any orchestrator.
-- **Iteration caps:** the ReAct router enforces a hard `max_iterations` loop guard.
-- **Conservative provider resolution:** model clients resolve lazily; assembly stays resilient to import failures. Provider-agnostic access via an optional `gateway`/`litellm` provider puts local and cloud models (e.g. Ollama + Bedrock) behind one OpenAI-compatible endpoint.
+- **Contracts:** each app carries input and output JSON Schema documents. Assembly
+  checks that these documents are JSON objects and validates the pattern
+  `contracts_version`. Applications own validation of state instances against
+  those schemas.
+- **Runtime selection:** `app.yaml` selects a runtime and `--runtime` overrides
+  it. A requested LangGraph runtime falls back to in-process when LangGraph is
+  unavailable. `--trace-live` always uses the in-process runtime so it can emit
+  node callbacks as execution happens.
+- **Traceability:** every stage carries `_trace_*` config. Registered and
+  unresolved components emit structured trace records.
+- **Runtime isolation:** both executors consume the neutral `Plan`, keeping
+  application components independent of executor APIs.
+- **Iteration caps:** the ReAct router enforces a hard `max_iterations` loop
+  guard.
+- **Provider resolution:** model clients resolve lazily. The optional
+  `gateway` provider supports direct Ollama access and OpenAI-compatible
+  gateways such as LiteLLM.
 
-**Version:** 5.0.0 (package release) · **Contracts:** `metadata/v5` (manifest schema version - a separate axis from the package version) · **Runtime:** in-process (default) · LangGraph adapter (optional)
+**Package:** 5.0.0 · **Contracts:** `metadata/v5` · **Python:** 3.12 or newer ·
+**Bundled app runtime:** LangGraph when installed, with in-process fallback
 
 ## Architecture at a glance
 
 ```
-manifests ──▶ loader ──▶ engine ──▶  Plan  ──┬──▶ InProcessRuntime  (no deps)
+manifests ──▶ loader ──▶ engine ──▶  Plan  ──┬──▶ InProcessRuntime
                            ▲                  └──▶ LangGraphRuntime   (optional)
                            │
                      ToolRegistry  ◀── components (agents / tools / selectors)
 ```
 
-The **Plan** is a neutral intermediate representation. Both runtimes consume it,
-which is what keeps the pattern framework-agnostic. You build a new agent by
+The **Plan** is a neutral intermediate representation consumed by both
+runtimes. You build a new agent by
 filling the pattern's slots across three manifests - `pattern.yaml` (the
 reusable skeleton and routing shape), `workflow.yaml` (the stage graph), and
 `app.yaml` (the concrete slot fills) - plus the components under `agents/` and
-`tools/` and the `schemas/` contracts, with the orchestration code staying
-fixed throughout.
+`orchestration/`, the tools under `tools/`, and the contracts under `schemas/`.
+App-level `settings` flow into every stage, and stage-level `config` values take
+precedence for that stage.
 
 ### The Plan, visualized
 
@@ -112,10 +136,10 @@ Use `--visualize dot` for Graphviz output instead.
 
 ## Observability
 
-Every run captures a structured, per-node trace: inputs, outputs, token usage,
-latency, and any failure - recorded identically on both runtimes (unregistered
-components emit a `MissingComponent` stub record, so gaps stay visible in the
-trace).
+Every run captures a structured per-node trace with inputs, outputs, token
+usage, latency, and failures. Both runtimes retain the same record shape.
+Unregistered components emit a `MissingComponent` record so unresolved
+bindings remain visible.
 Surface it with `cogworks --input "hello" --trace-json` (trace goes to stderr,
 the final state to stdout):
 
@@ -134,17 +158,17 @@ the final state to stdout):
 ]
 ```
 
-Because the trace is part of the neutral state, the same records appear whether
-you run in-process or on LangGraph - routing decisions, timings, and failures
-are inspectable without attaching a framework-specific tracer.
+Because the trace is part of the neutral state, both runtimes expose routing
+decisions, timings, and failures without requiring an executor-specific tracer.
+Timing values can differ between runs.
 
 ## cogworks and LangGraph
 
 LangGraph is a capable executor, and cogworks compiles onto it (`--runtime
 langgraph`). What cogworks adds is a **neutral Plan** in the middle:
 
-- **Swap runtimes at bind time.** The same Plan runs in-process (zero deps) or
-  on LangGraph, chosen when you bind the app. Adding a third runtime
+- **Swap runtimes at bind time.** The same Plan runs in-process without an
+  orchestration framework or on LangGraph. Adding a third runtime
   (AgentCore, …) means writing a new adapter.
 - **Inspect before you run.** `--visualize` and `--assemble-only` print the
   exact graph and routing conditions from the IR, so you review what an agent
@@ -156,23 +180,21 @@ langgraph`). What cogworks adds is a **neutral Plan** in the middle:
 
 ```
 apps/react-agent/             # reusable ReAct app (planner + tools)
-apps/meta-loop/               # deterministic manifest-mutation harness example
-examples/                     # standalone apps built ON cogworks (see examples/README.md)
+apps/meta-loop/               # deterministic manifest-candidate scoring example
+examples/                     # two runnable demos
 src/cogworks/                 # framework-agnostic core (loader, engine, runtimes)
   apps/app-template/          # bundled starter app (copy it to make a new app)
-  patterns/                   # bundled reusable patterns (skeleton, best-of-n, …)
+  patterns/                   # skeleton, best-of-n, and ReAct patterns
 src/cogworks_react/           # OPTIONAL ReAct layer, built on the neutral core
 docs/component-api.md         # the single component contract
-docs/guides.md                # CLI, app-authoring, ReAct + meta-loop internals
+docs/guides.md                # CLI, app-authoring, and demo internals
 langgraph.json                # LangGraph CLI deployment descriptor (tool-mandated)
 tests/                        # unit + end-to-end tests
 ```
 
 ## Learn more
 
-The offline walkthrough (`make demo`) runs a ReAct agent and the meta-loop; the
-core also ships sibling patterns (best-of-n, retry-with-critique,
-self-consistency) that swap the pattern, not the executor. Contracts, build
+The repository keeps a deterministic demo and a ReAct demo. Contracts, build
 steps, and internals are in
 [`docs/guides.md`](docs/guides.md), and the per-component contract is in
 [`docs/component-api.md`](docs/component-api.md). Release notes live in

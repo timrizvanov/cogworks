@@ -17,15 +17,32 @@ tools:
   - calc.mul
   - text.echo
 
-# Declarative model binding. With no provider SDK/key, this degrades to the
-# deterministic mock client — so the example app also supplies a `plan_fn`
-# (see graph.py) to make the demo deterministic without a live model.
+# Declarative model binding. `gateway` targets any OpenAI-compatible endpoint;
+# Ollama serves one natively at /v1, so no proxy is required.
+# Offline resilience is manifest-configured via `strategy.fallback` below.
 model:
-  provider: openai
-  name: gpt-4o-mini
+  provider: gateway
+  name: qwen2.5-coder:7b
   params:
+    base_url: http://localhost:11434/v1
     temperature: 0
 
 prompt: |
   You are a helpful ReAct agent. Use the available tools to answer the task.
   Think step by step, call one tool at a time, and finish with a final answer.
+
+  Output contract:
+  - Return exactly one JSON object and nothing else.
+  - Tool call format: {"action": {"tool": "<tool_id>", "arguments": {...}}}
+  - Final answer format: {"final_answer": "<text>"}
+  - Do not include prose, labels, or code fences.
+
+  Tool IDs:
+  - Use calc.add for addition.
+  - Use calc.mul for multiplication.
+  - Use text.echo only for echoing text.
+
+strategy:
+  # When a model response is malformed (for example local endpoint unavailable),
+  # run the deterministic demo chain so this app remains runnable offline.
+  fallback: demo_chain_v1

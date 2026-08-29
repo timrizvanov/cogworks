@@ -1,7 +1,7 @@
-# cogworks - guides & internals
+# cogworks guides and internals
 
 Everything a contributor or serious evaluator needs beyond the
-[README](../README.md) pitch. For the single component contract, see
+[project README](../README.md). For the single component contract, see
 [`component-api.md`](component-api.md).
 
 ## Contents
@@ -14,14 +14,14 @@ Everything a contributor or serious evaluator needs beyond the
 - [Included search patterns](#included-search-patterns)
 - [ReAct agents (optional layer)](#react-agents-optional-layer)
 - [Build your own ReAct agent](#build-your-own-react-agent)
-- [Meta-loop harness internals](#meta-loop-harness-internals)
+- [Deterministic demo internals](#deterministic-demo-internals)
 - [Why `langgraph.json` sits at the repository root](#why-langgraphjson-sits-at-the-repository-root)
 - [Module implementation checklist](#module-implementation-checklist)
 
 ## CLI reference
 
 ```bash
-pip install -e .              # core only (in-process runtime)
+pip install -e .              # base package: PyYAML + in-process runtime
 pip install -e ".[langgraph]" # add the optional LangGraph adapter
 
 # Run the template app end to end (in-process runtime):
@@ -43,16 +43,24 @@ cogworks --visualize dot
 # Run, and print the per-node trace as JSON to stderr:
 cogworks --input "hello" --trace-json
 
-# Or run the bundled starter app's LangGraph graph factory directly:
-python src/cogworks/apps/app-template/graph.py
+# Stream step-by-step progress while running (one line per executed node):
+cogworks --input "hello" --trace-live --output text
+
+# Suppress final stdout output entirely (only stderr step lines when --trace-live):
+cogworks --input "hello" --trace-live --output none
+
 ```
 
 CLI flags: `--app`, `--pattern`, `--input`, `--state`, `--runtime`,
-`--assemble-only`, `--visualize {mermaid,dot}`, `--trace-json`. When
-`--app`/`--pattern` are omitted, the CLI uses the
-bundled starter app and skeleton pattern shipped inside the installed package
-(no source checkout required); passing either flag treats it as a filesystem
-path. Bundled patterns and apps are also available programmatically via
+`--assemble-only`, `--visualize {mermaid,dot}`, `--trace-json`, `--trace-live`,
+`--output {json,result,text,none}`. The CLI uses
+the `runtime` declared in `app.yaml` unless `--runtime` overrides it. When
+`--trace-live` is present, execution uses `InProcessRuntime` because the live
+callback is an in-process API. The CLI reports this override on stderr. When
+`--app` is omitted, the CLI uses the bundled starter app. When `--pattern` is
+omitted, the CLI resolves the pattern id from the selected app's `app.yaml`.
+An explicit `--pattern` is treated as a filesystem path. Bundled patterns and
+apps are also available programmatically via
 `cogworks.patterns.get_pattern_dir(name)` and
 `cogworks.apps.get_app_dir(name)` / `get_app_template_dir()`, each a context
 manager yielding a real directory for the duration of the `with` block.
@@ -71,12 +79,15 @@ manager yielding a real directory for the duration of the `with` block.
        shutil.copytree(template, "apps/<your-app>")
    ```
 2. Edit `app.yaml` → point each slot in `fills` at your component ids.
-3. Add/adjust components under `agents/` and `tools/` and implement them in
+3. Add/adjust components under `agents/`, `orchestration/`, and `tools/` and implement them in
    `graph.py`.
-4. Update `schemas/` to describe your input/output contracts.
-5. (Optional) add a declarative `model:` block to an agent manifest.
-6. (Optional) add evaluator strategy metadata to an evaluator manifest.
-7. (Optional) tweak `runtimes/langgraph.yaml`, or drop it to run in-process.
+4. Put settings shared by stages under `app.yaml -> settings`. A stage's
+  `config` block overrides the same app setting for that stage.
+5. Update `schemas/` to describe your input/output contracts.
+6. (Optional) add a declarative `model:` block to an agent manifest.
+7. (Optional) add evaluator strategy metadata to an evaluator manifest.
+8. (Optional) update `runtimes/langgraph.yaml`, or set `runtime: inprocess` in
+  `app.yaml`.
 
 See [`component-api.md`](component-api.md) for the one contract every component
 follows.
@@ -87,46 +98,50 @@ An agent manifest can declare a `model:` block with `provider`, `name`, and
 `params` (or the legacy `parameters` spelling). The runtime normalizes that
 configuration to a `ModelSpec` and resolves a `ModelClient` lazily.
 
-Two real backends are implemented today:
+Two provider paths are implemented today:
 
-- `openai` — used when the `openai` SDK and `OPENAI_API_KEY` are available.
-- `gateway` (alias `litellm`) — an OpenAI-compatible endpoint, e.g. a privately
-  deployed [LiteLLM proxy](https://docs.litellm.ai/docs/routing), that fronts
-  many non-OpenAI upstreams (Bedrock, Anthropic, local Ollama/vLLM, …) behind
-  one internal URL. Here `name` is a **capability alias** (e.g. `fast`,
-  `reasoning`) that the proxy routes on, not a provider model id — so graph code
-  never hard-codes a vendor model. The client reads its `base_url` from
+- `openai` uses the `openai` SDK and `OPENAI_API_KEY`.
+- `gateway` (alias `litellm`) sends OpenAI-compatible requests to a configured
+  endpoint. This can be a local Ollama `/v1` endpoint or a privately deployed
+  [LiteLLM proxy](https://docs.litellm.ai/docs/routing) that fronts several
+  upstreams. With LiteLLM, `name` can be a capability alias such as `fast` or
+  `reasoning`. The client reads its `base_url` from
   `params.base_url`, else `COGWORKS_GATEWAY_BASE_URL`, else `OPENAI_BASE_URL`;
   and its key from `params.api_key`, else `COGWORKS_GATEWAY_API_KEY`, else
   `OPENAI_API_KEY` (falling back to a dummy key, since local proxies often
   ignore it). Requires the optional `openai` SDK: `pip install -e ".[gateway]"`.
 
-A manifest gateway block therefore looks like:
+A direct Ollama binding looks like this:
 
 ```yaml
 model:
-  provider: gateway   # or: litellm
-  name: reasoning     # capability alias the proxy routes on
+  provider: gateway
+  name: qwen2.5-coder:7b
   params:
-    base_url: http://localhost:4000   # optional; env vars also work
+    base_url: http://localhost:11434/v1
+    temperature: 0
 ```
 
-When a backend's SDK, key, or (for the gateway) base URL is missing, the runtime
-degrades deterministically to `_MockClient` / `_UnavailableClient`, annotating
-usage with `degraded` and `reason` (e.g. `gateway-base-url-missing`,
-`openai-sdk-missing`). Unknown providers also use the mock path, so the
-in-process runtime always runs without an SDK or credentials.
+For LiteLLM, set the base URL to the proxy and use a configured capability
+alias as `name`.
 
-See [`examples/02_real_model_react`](../examples/02_real_model_react/) for a
-runnable gateway demo that routes a local model and a cheap Bedrock model
-through one LiteLLM proxy.
+When a provider SDK, key, or gateway base URL is missing, resolution uses
+`_MockClient` or `_UnavailableClient` and annotates
+usage with `degraded` and `reason` (e.g. `gateway-base-url-missing`,
+`openai-sdk-missing`). Unknown providers use the mock path. A planner manifest
+can declare its own recovery policy. The bundled ReAct app uses
+`strategy.fallback: demo_chain_v1` for malformed responses and provider
+invocation failures.
+
+Run the manifest-driven local model demo with `make demo-ollama-live`. The
+`make demo-react` target is an alias. Its source and direct command are in
+[`examples/02_react_agent`](../examples/02_react_agent/).
 
 ## Evaluator strategy and scoring
 
 Evaluator manifests can declare a `strategy` block with `mode`,
-`pass_threshold`, and a `dimensions` list. This metadata is separate from JSON
-Schema validation and is available for evaluator implementations to consume; it
-is not a built-in general-purpose strategy engine.
+`pass_threshold`, and a `dimensions` list. Evaluator implementations consume
+this metadata. The built-in evaluator implements the `non_empty` strategy.
 
 The template evaluator uses the built-in `pattern.evaluator` default
 (`default_evaluator`) when the app does not override the `evaluator` slot. That
@@ -153,8 +168,10 @@ component kind, and inputs and outputs with `_trace*` keys excluded.
 
 Both the in-process and LangGraph runtimes retain the same trace shape and merge
 events across the run. They also record stub trace events for unregistered
-components. Inspect the returned state to observe or debug a run; there is no
-documented CLI flag that prints `_trace` directly.
+components. `--trace-json` prints the completed trace to stderr.
+`--trace-live` streams node summaries while forcing execution through the
+in-process runtime. Library users can pass `on_node` to `InProcessRuntime` or
+to `cogworks.engine.run` when using the in-process runtime.
 
 ## Included search patterns
 
@@ -165,17 +182,13 @@ and the components that fill its slots differ; the executor stays the same.
 - **`best-of-n-pattern`** samples `N` candidates through `task`, scores them
   through `evaluator`, and uses `selector` to route `sample` back to `task` or
   `finalize` to `finalize`, based on `state.route`.
-- **`retry-with-critique-pattern`** has the same shape, but the evaluator slot
-  is named `critique` and determines whether the workflow retries or finalizes.
-- **`self-consistency-pattern`** has the same routing form and aggregates
-  independent reasoning samples toward a consensus in `finalize`.
 - **`react-agent-pattern`** loops `planner → dispatch → selector → planner`,
   where the planner emits a tool call (act) or a final answer (finish). It uses
   the optional `cogworks_react` layer described below.
 
 These patterns demonstrate the intended swap: select a different `pattern.yaml`
-and `workflow.yaml` while continuing to use the same neutral plan and runtime
-implementations.
+and `workflow.yaml`, compile them to the shared neutral Plan representation, and
+use the same runtime implementations.
 
 ## ReAct agents (optional layer)
 
@@ -205,7 +218,7 @@ keeps the core framework-agnostic while ReAct stays a plug-in you opt into.
    so a model that never finishes still terminates.
 4. **finalize** promotes `final_answer` to the app's `result` contract.
 
-Routing is data-driven exactly like `retry-with-critique`: components set
+Routing is data-driven: components set
 `state.route` to `act` or `finish`, and the pattern's `conditional_edges` branch
 on it.
 
@@ -228,55 +241,49 @@ on the shared state dict:
 ### Run the example
 
 ```bash
-pip install -e .                       # the ReAct layer ships with the core
-python apps/react-agent/graph.py
-# -> The result is 20.0.
-#    iterations: 3
+pip install -e ".[gateway]"             # includes the OpenAI-compatible client
+ollama pull qwen2.5-coder:7b
+ollama serve                            # keep this running in another terminal
 
-# Or via the CLI, pointing at the ReAct app + pattern:
+# The app manifest selects react-agent-pattern:
 cogworks \
   --app apps/react-agent \
-  --pattern patterns/react-agent-pattern \
   --input "add 2 and 3 then multiply by 4"
 ```
 
-The example ships a deterministic `demo_plan` "brain" so it runs the same way
-with **no model or API key**. In production you delete `demo_plan` and let the
-model return the JSON contract - the planner already parses it (including
-```json fenced output).
+The example is manifest-first: planner, dispatcher, router, and finalizer are
+all declared in manifests. The planner manifest also enables
+`strategy.fallback: demo_chain_v1`, so malformed model output and local model
+connection failures run a deterministic two-step arithmetic chain.
 
 ## Build your own ReAct agent
 
 1. Copy `apps/react-agent/` to `apps/<your-app>/`.
-2. Register your tools and the ReAct components in `graph.py`:
+2. Implement your tool functions in `graph.py`, and point tool manifests at
+  those entrypoints (for example `entrypoint: graph.py:my_tool`).
+3. Configure the loop in manifests:
+   - `agents/planner.yaml`: `entrypoint`, `prompt`, `tools`, `model`, optional
+     `strategy`.
+   - `orchestration/dispatch.yaml`: dispatcher factory plus `allowed` tool ids.
+   - `orchestration/router.yaml` and `orchestration/finalize.yaml`: loop guard
+     and terminal shaping.
+4. Keep `build_registry()` empty (or minimal) so assembly loads components from
+   manifests.
+5. Run via CLI:
 
-   ```python
-   from cogworks_react import register_react_components
-
-   registry = ToolRegistry()
-   register_react_components(registry, allowed=["search.web", "calc.add"])
-   registry.register("search.web", my_search_tool)
-   ```
-
-   `register_react_components` binds `react.planner`, `react.dispatch`,
-   `react.router`, and `react.finalize`, wiring the dispatcher to your registry
-   and (optionally) an allow-list of callable tool ids.
-3. Add a `tools/<tool>.yaml` manifest per tool with an `arguments` schema (the
-   dispatcher validates `type: object` + `required` before invoking).
-4. Point the agent manifest's `model:` block at your provider. With no SDK/key
-   the planner degrades to the deterministic mock client, so keep a `plan_fn`
-   for offline/tests or provide real model output in production.
-5. Swap the planner: replace `react.planner` with your own component (a
-   different prompt, a native tool-calling model, or a rule-based brain) - the
-   rest of the loop is unchanged.
+  ```bash
+  cogworks \
+    --app apps/<your-app> \
+    --input "your task"
+  ```
 
 See [`component-api.md`](component-api.md) for the exact planner, dispatcher,
 router, and finalizer contracts and their state patches.
 
-## Meta-loop harness internals
+## Deterministic demo internals
 
-`apps/meta-loop/` runs the `best-of-n-pattern` as a deterministic,
-self-optimizing-harness example. On each iteration,
+`apps/meta-loop/` runs the `best-of-n-pattern` as a deterministic manifest
+candidate and scoring example. On each iteration,
 `meta_construct_run_rewrite` in `graph.py` produces a candidate manifest patch.
 The patch rotates `fills` for the task, evaluator, and finalize component ids;
 sets per-stage `stage_configs` such as `output_prefix`; and provides a
@@ -285,9 +292,9 @@ sets per-stage `stage_configs` such as `output_prefix`; and provides a
 `apps/meta-loop/app.yaml` configures the loop through `max_iterations`,
 `candidate_task_ids`, `candidate_evaluator_ids`, `candidate_finalize_ids`, and
 `prompt_seed`. The example demonstrates that prompts and strategies can be
-mutated through manifests at runtime, rather than only through static slot-fill
-configuration. Its candidate selection is scripted and deterministic (rotation
-plus an iteration counter), not LLM-driven meta-reasoning.
+represented as candidate data during a run. Its candidate selection and score
+are scripted from the iteration counter. The example records and ranks candidate
+patches; it does not reassemble or execute each candidate as a new Plan.
 
 ## Why `langgraph.json` sits at the repository root
 
@@ -300,7 +307,7 @@ config by looking in the project root, so the file lives there as a
 tool-mandated entry point.
 
 It stays deliberately thin: it only declares which graph to expose, its
-dependencies, env file, and Python version, and it delegates all real
+dependencies, env file, and Python 3.12 version, and it delegates all real
 orchestration to the app's `graph.py` factory. The pattern remains
 runtime-neutral:
 
@@ -331,22 +338,26 @@ via the LangGraph adapter (with transparent fallback):
   `gateway`/`litellm` OpenAI-compatible proxy provider) with deterministic
   degraded behavior when no supported backend is available (`model_provider.py`),
 - **plan building** with `app.yaml` slot-fill overrides, per-stage trace
-  metadata, and pattern `conditional_edges` (`engine.py`),
+  metadata, app settings, stage-config precedence, and pattern
+  `conditional_edges` (`engine.py`),
 - safe **conditional-edge evaluation** shared by every runtime (`conditions.py`),
 - the **in-process executor** (`execution.py`) and the **LangGraph adapter**
   `compile()` (`langgraph_runtime.py`),
 - structured per-component **execution traces** in returned state (`_trace`),
 - built-in `pattern.*` **defaults**, including the default non-empty evaluator,
   so a skeleton runs before an app adds its own components (`builtins.py`),
-- sibling search patterns for best-of-n, critique-based retry, and
-  self-consistency (`patterns/`),
+- reusable skeleton, best-of-n, and ReAct patterns (`patterns/`),
 - an optional **ReAct layer** (`src/cogworks_react/`) with a reusable
-  pattern (`patterns/react-agent-pattern/`), a reusable app
+  pattern (`src/cogworks/patterns/react-agent-pattern/`), a reusable app
   (`apps/react-agent/`), and tests (`tests/react/`), built only on the
   neutral core so the runtime stays methodology-agnostic,
-- the deterministic meta-loop harness that patches manifests per iteration
-  (`apps/meta-loop/`),
+- the deterministic meta-loop demo that records candidate manifest patches
+  (`apps/meta-loop/` and `examples/01_deterministic/`),
 - a working **CLI** (`cogworks`).
+
+Assembly verifies manifest presence, contract-version compatibility, required
+slot fills, fill targets, and schema document shape. Applications perform
+runtime validation of state instances against their JSON Schemas when needed.
 
 To target another framework (e.g. AWS AgentCore), add a sibling adapter that
 consumes the same neutral `Plan` and reuses `conditions.evaluate`; the core,

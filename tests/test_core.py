@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import pytest
 
-from cogworks import CONTRACTS_VERSION
+from cogworks import CONTRACTS_VERSION, engine
 from cogworks.conditions import ConditionError, evaluate
-from cogworks.engine import Edge, build_plan, plan_to_dot, plan_to_mermaid
+from cogworks.engine import Edge, Plan, build_plan, plan_to_dot, plan_to_mermaid
 from cogworks.execution import InProcessRuntime
-from cogworks.loader import LoadedPattern, validate
+from cogworks.loader import LoadedPattern, get_app_pattern_name, validate
 from cogworks.tool_registry import ToolRegistry
 
 # --- engine.build_plan ------------------------------------------------------
@@ -70,6 +70,78 @@ def test_build_plan_app_fill_overrides_stage_component():
     loaded.app["fills"]["task"] = "app.custom_task"
     plan = build_plan(loaded, ToolRegistry())
     assert plan.nodes["task"].component_id == "app.custom_task"
+
+
+def test_build_plan_uses_app_runtime_by_default():
+    loaded = _tiny_loaded()
+    loaded.app["runtime"] = "langgraph"
+
+    plan = build_plan(loaded, ToolRegistry())
+
+    assert plan.metadata["runtime"] == "langgraph"
+
+
+def test_get_app_pattern_name_reads_app_manifest(tmp_path):
+    (tmp_path / "app.yaml").write_text("pattern: react-agent-pattern\n", encoding="utf-8")
+
+    assert get_app_pattern_name(tmp_path) == "react-agent-pattern"
+
+
+def test_build_plan_merges_app_settings_with_stage_precedence():
+    loaded = _tiny_loaded()
+    loaded.app["settings"] = {"temperature": 0.2, "max_iterations": 4}
+    loaded.workflow["stages"][1]["config"] = {"temperature": 0.0}
+
+    plan = build_plan(loaded, ToolRegistry())
+
+    assert plan.nodes["selector"].config["temperature"] == 0.0
+    assert plan.nodes["selector"].config["max_iterations"] == 4
+    assert plan.nodes["task"].config["temperature"] == 0.2
+
+
+def test_run_uses_runtime_declared_by_app(monkeypatch):
+    plan = Plan(metadata={"runtime": "langgraph"})
+    registry = ToolRegistry()
+
+    monkeypatch.setattr(
+        engine,
+        "assemble_with_registry",
+        lambda app_dir, pattern_dir, registry=None: (plan, registry or ToolRegistry()),
+    )
+
+    class FakeApp:
+        def invoke(self, state):
+            return {**state, "runtime": "langgraph"}
+
+    class FakeLangGraphRuntime:
+        def __init__(self, compiled_plan, compiled_registry):
+            assert compiled_plan is plan
+            assert compiled_registry is registry
+
+        def compile(self):
+            return FakeApp()
+
+    from cogworks import langgraph_runtime
+
+    monkeypatch.setattr(langgraph_runtime, "is_available", lambda: True)
+    monkeypatch.setattr(langgraph_runtime, "LangGraphRuntime", FakeLangGraphRuntime)
+
+    assert engine.run("app", "pattern", {"input": "x"}, registry=registry)["runtime"] == "langgraph"
+
+
+def test_load_from_manifests_constructs_registry_bound_factory():
+    registry = ToolRegistry()
+    errors = registry.load_from_manifests(
+        {
+            "react.dispatch": {
+                "entrypoint": "cogworks_react.dispatcher:make_dispatcher",
+                "factory": {"allowed": ["calc.add"]},
+            }
+        }
+    )
+
+    assert errors == []
+    assert registry.has("react.dispatch")
 
 
 # --- plan visualization -----------------------------------------------------
@@ -158,7 +230,7 @@ def test_validate_unknown_fill_target():
         app={"fills": {"planner": "does.not.exist"}},
     )
     errors = validate(loaded)
-    assert any("not a defined agent/tool" in e for e in errors)
+    assert any("not a defined agent/orchestration/tool" in e for e in errors)
 
 
 def test_validate_accepts_pattern_default_and_known_component():
@@ -167,6 +239,16 @@ def test_validate_accepts_pattern_default_and_known_component():
         app={"fills": {"selector": "pattern.selector", "task": "c.task"}},
         tools={"c.task": {"id": "c.task"}},
     )
+    assert validate(loaded) == []
+
+
+def test_validate_accepts_orchestration_component():
+    loaded = LoadedPattern(
+        pattern={"contracts_version": CONTRACTS_VERSION, "slots": []},
+        app={"fills": {"router": "c.router"}},
+        orchestration={"c.router": {"id": "c.router"}},
+    )
+
     assert validate(loaded) == []
 
 

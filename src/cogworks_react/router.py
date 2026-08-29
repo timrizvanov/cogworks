@@ -1,7 +1,7 @@
 """router.py — the loop guard between planning and finishing.
 
 Routing in this framework is data-driven: components set `state.route` and the
-pattern's `conditional_edges` branch on it (exactly like retry-with-critique).
+pattern's `conditional_edges` branch on it.
 The planner already sets `route` to 'act' or 'finish'. This router adds the one
 policy the planner cannot express on its own: a hard iteration cap so a model
 that never emits a final answer still terminates.

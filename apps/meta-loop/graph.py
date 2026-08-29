@@ -4,12 +4,11 @@ from pathlib import Path
 from typing import Any
 
 from cogworks.engine import assemble
+from cogworks.loader import get_app_pattern_name
 from cogworks.patterns import get_pattern_dir
 from cogworks.tool_registry import ToolRegistry
 
 _APP_DIR = Path(__file__).parent
-#: The bundled pattern this example builds on, resolved lazily in build_graph().
-_PATTERN_NAME = "best-of-n-pattern"
 
 
 def _settings(config: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
@@ -107,7 +106,7 @@ def meta_evaluator(state: dict[str, Any], config: dict[str, Any]) -> dict[str, A
     }
 
 
-def meta_finalize(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+def meta_finalize(state: dict[str, Any], _config: dict[str, Any]) -> dict[str, Any]:
     winner = dict(state.get("winner") or {})
     result = f"optimizer-finished: kept iteration {winner.get('iteration', 'n/a')}"
     return {"winner": winner, "result": result}
@@ -119,7 +118,8 @@ def build_registry() -> ToolRegistry:
 
 def build_graph():
     registry = build_registry()
-    with get_pattern_dir(_PATTERN_NAME) as pattern_dir:
+    pattern_name = get_app_pattern_name(_APP_DIR)
+    with get_pattern_dir(pattern_name) as pattern_dir:
         plan = assemble(str(_APP_DIR), str(pattern_dir), registry=registry)
 
     from cogworks.langgraph_runtime import LangGraphRuntime, is_available
@@ -136,8 +136,3 @@ def build_graph():
             return runtime.run(dict(state), config or {})
 
     return _App()
-
-
-if __name__ == "__main__":
-    app = build_graph()
-    print(app.invoke({"input": "optimize"}))

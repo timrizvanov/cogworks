@@ -10,6 +10,7 @@ Manifest layers (lowest to highest precedence):
     workflow.yaml  -> the stage graph for that pattern
     app.yaml       -> the concrete app that *fills in* the pattern's slots
     agents/*.yaml  -> agent component definitions
+    orchestration/*.yaml -> control-flow component definitions
     tools/*.yaml   -> tool component definitions
     runtimes/*.yaml-> runtime binding (e.g. langgraph)
     schemas/*.json -> input/output JSON Schemas (contracts)
@@ -23,6 +24,8 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+YAML_SUFFIXES = (".yaml", ".yml")
 
 try:
     import yaml
@@ -40,6 +43,7 @@ class LoadedPattern:
     workflow: dict[str, Any] = field(default_factory=dict)
     app: dict[str, Any] = field(default_factory=dict)
     agents: dict[str, dict[str, Any]] = field(default_factory=dict)
+    orchestration: dict[str, dict[str, Any]] = field(default_factory=dict)
     tools: dict[str, dict[str, Any]] = field(default_factory=dict)
     runtimes: dict[str, dict[str, Any]] = field(default_factory=dict)
     input_schema: dict[str, Any] = field(default_factory=dict)
@@ -64,10 +68,19 @@ def _read_dir(path: Path, suffix: str) -> dict[str, dict[str, Any]]:
     if not path.is_dir():
         return out
     for f in sorted(path.glob(f"*{suffix}")):
-        data = _read_yaml(f) if suffix in (".yaml", ".yml") else _read_json(f)
+        data = _read_yaml(f) if suffix in YAML_SUFFIXES else _read_json(f)
         key = data.get("id") or f.stem
         out[key] = data
     return out
+
+
+def get_app_pattern_name(app_dir: str | Path) -> str:
+    """Return the non-empty pattern id declared by an app manifest."""
+    app_manifest = _read_yaml(Path(app_dir) / "app.yaml")
+    pattern = app_manifest.get("pattern")
+    if not isinstance(pattern, str) or not pattern.strip():
+        raise ValueError("app.yaml must define a non-empty 'pattern' string")
+    return pattern.strip()
 
 
 def load_app(app_dir: str | Path, pattern_dir: str | Path) -> LoadedPattern:
@@ -87,12 +100,60 @@ def load_app(app_dir: str | Path, pattern_dir: str | Path) -> LoadedPattern:
         pattern=_read_yaml(pattern_dir / "pattern.yaml"),
         workflow=_read_yaml(pattern_dir / "workflow.yaml"),
         app=_read_yaml(app_dir / "app.yaml"),
-        agents=_read_dir(app_dir / "agents", ".yaml"),
-        tools=_read_dir(app_dir / "tools", ".yaml"),
-        runtimes=_read_dir(app_dir / "runtimes", ".yaml"),
+        agents=_read_dir(app_dir / "agents", YAML_SUFFIXES[0]),
+        orchestration=_read_dir(app_dir / "orchestration", YAML_SUFFIXES[0]),
+        tools=_read_dir(app_dir / "tools", YAML_SUFFIXES[0]),
+        runtimes=_read_dir(app_dir / "runtimes", YAML_SUFFIXES[0]),
         input_schema=_read_json(app_dir / "schemas" / "input.schema.json"),
         output_schema=_read_json(app_dir / "schemas" / "output.schema.json"),
     )
+
+
+def _validate_required_manifests(loaded: LoadedPattern, errors: list[str]) -> bool:
+    if not loaded.pattern:
+        errors.append("pattern.yaml is missing or empty")
+    if not loaded.app:
+        errors.append("app.yaml is missing or empty")
+    return not errors
+
+
+def _validate_contracts_version(loaded: LoadedPattern, errors: list[str]) -> None:
+    from . import CONTRACTS_VERSION
+
+    declared = loaded.pattern.get("contracts_version")
+    if declared and declared != CONTRACTS_VERSION:
+        errors.append(
+            f"contracts_version mismatch: pattern declares {declared!r}, "
+            f"runtime supports {CONTRACTS_VERSION!r}"
+        )
+
+
+def _validate_required_slots(loaded: LoadedPattern, errors: list[str]) -> None:
+    fills: dict[str, Any] = loaded.app.get("fills", {})
+    for slot in loaded.pattern.get("slots", []):
+        slot_id = slot.get("id")
+        if slot.get("required") and slot_id not in fills:
+            errors.append(f"required slot {slot_id!r} is not filled in app.yaml")
+
+
+def _validate_fill_targets(loaded: LoadedPattern, errors: list[str]) -> None:
+    fills: dict[str, Any] = loaded.app.get("fills", {})
+    known_components = set(loaded.agents) | set(loaded.orchestration) | set(loaded.tools)
+    for slot_id, component_id in fills.items():
+        if component_id in known_components:
+            continue
+        if isinstance(component_id, str) and component_id.startswith("pattern."):
+            continue
+        errors.append(
+            f"slot {slot_id!r} is filled with {component_id!r}, "
+            "which is not a defined agent/orchestration/tool or a pattern.* default"
+        )
+
+
+def _validate_schemas(loaded: LoadedPattern, errors: list[str]) -> None:
+    for name, schema in (("input", loaded.input_schema), ("output", loaded.output_schema)):
+        if schema and not isinstance(schema, dict):
+            errors.append(f"{name} schema is not a JSON object")
 
 
 def validate(loaded: LoadedPattern) -> list[str]:
@@ -102,53 +163,18 @@ def validate(loaded: LoadedPattern) -> list[str]:
       - required manifests are present,
       - pattern.contracts_version matches the runtime CONTRACTS_VERSION,
       - every required pattern slot is filled by app.yaml,
-      - every app slot fill points at a defined agent/tool component,
+    - every app slot fill points at a defined agent/orchestration/tool component,
       - input/output schemas look like JSON Schema objects.
     """
-    from . import CONTRACTS_VERSION
-
     errors: list[str] = []
 
-    if not loaded.pattern:
-        errors.append("pattern.yaml is missing or empty")
-    if not loaded.app:
-        errors.append("app.yaml is missing or empty")
-    if errors:
+    if not _validate_required_manifests(loaded, errors):
         # Nothing else can be checked reliably without these two.
         return errors
 
-    # Contracts version negotiation.
-    declared = loaded.pattern.get("contracts_version")
-    if declared and declared != CONTRACTS_VERSION:
-        errors.append(
-            f"contracts_version mismatch: pattern declares {declared!r}, "
-            f"runtime supports {CONTRACTS_VERSION!r}"
-        )
-
-    # Required slots must be filled by app.yaml.
-    fills: dict[str, Any] = loaded.app.get("fills", {})
-    known_components = set(loaded.agents) | set(loaded.tools)
-    for slot in loaded.pattern.get("slots", []):
-        slot_id = slot.get("id")
-        if slot.get("required") and slot_id not in fills:
-            errors.append(f"required slot {slot_id!r} is not filled in app.yaml")
-
-    # Every fill should resolve to a defined component id. Ids not found in
-    # agents/tools are allowed only if they are pattern-provided defaults
-    # (namespaced under "pattern.").
-    for slot_id, component_id in fills.items():
-        if component_id in known_components:
-            continue
-        if isinstance(component_id, str) and component_id.startswith("pattern."):
-            continue
-        errors.append(
-            f"slot {slot_id!r} is filled with {component_id!r}, "
-            f"which is not a defined agent/tool or a pattern.* default"
-        )
-
-    # Schemas should be JSON Schema objects when present.
-    for name, schema in (("input", loaded.input_schema), ("output", loaded.output_schema)):
-        if schema and not isinstance(schema, dict):
-            errors.append(f"{name} schema is not a JSON object")
+    _validate_contracts_version(loaded, errors)
+    _validate_required_slots(loaded, errors)
+    _validate_fill_targets(loaded, errors)
+    _validate_schemas(loaded, errors)
 
     return errors

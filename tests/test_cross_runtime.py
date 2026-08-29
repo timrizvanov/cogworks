@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from cogworks.engine import assemble
+from cogworks.engine import assemble_with_registry
 from cogworks.execution import InProcessRuntime
 from cogworks.langgraph_runtime import LangGraphRuntime, is_available
 from cogworks.patterns import get_pattern_dir
@@ -52,8 +52,12 @@ def react_graph():
 
 def test_inprocess_baseline_produces_answer(react_graph):
     with get_pattern_dir("react-agent-pattern") as pattern_dir:
-        plan = assemble(str(_APP_DIR), str(pattern_dir), registry=react_graph.build_registry())
-    final = InProcessRuntime(plan, react_graph.build_registry()).run({"input": _TASK}, {})
+        plan, registry = assemble_with_registry(
+            str(_APP_DIR),
+            str(pattern_dir),
+            registry=react_graph.build_registry(),
+        )
+    final = InProcessRuntime(plan, registry).run({"input": _TASK}, {})
     # The ReAct agent solves (2 + 3) * 4 = 20.
     assert "20" in str(final.get("result"))
 
@@ -67,13 +71,21 @@ def test_inprocess_and_langgraph_agree(react_graph):
         # Assemble the SAME neutral Plan shape for each runtime, with a fresh
         # registry each time (components are stateless but registries are not
         # meant to be shared across runs).
-        plan_ip = assemble(app_dir, pattern, registry=react_graph.build_registry())
-        ip_final = InProcessRuntime(plan_ip, react_graph.build_registry()).run(
+        plan_ip, registry_ip = assemble_with_registry(
+            app_dir,
+            pattern,
+            registry=react_graph.build_registry(),
+        )
+        ip_final = InProcessRuntime(plan_ip, registry_ip).run(
             {"input": _TASK}, {}
         )
 
-        plan_lg = assemble(app_dir, pattern, registry=react_graph.build_registry())
-        lg_app = LangGraphRuntime(plan_lg, react_graph.build_registry()).compile()
+        plan_lg, registry_lg = assemble_with_registry(
+            app_dir,
+            pattern,
+            registry=react_graph.build_registry(),
+        )
+        lg_app = LangGraphRuntime(plan_lg, registry_lg).compile()
         lg_final = lg_app.invoke({"input": _TASK})
 
     assert _normalize(ip_final) == _normalize(lg_final)

@@ -43,6 +43,23 @@ def test_inprocess_loop_reaches_final_answer():
 def test_loop_records_action_and_observation_messages():
     graph = _load_graph_module()
     registry = graph.build_registry()
+
+    # Keep this assertion deterministic and independent of live model behavior.
+    from cogworks_react.contracts import Action, FinalAnswer
+    from cogworks_react.planner import react_planner
+
+    def action_then_finish(state, config):
+        observations = state.get("observations", [])
+        if not observations:
+            return Action(tool="text.echo", arguments={"text": "hello"})
+        return FinalAnswer(content="done")
+
+    registry.register(
+        "react.planner",
+        lambda s, c: react_planner(s, {**c, "plan_fn": action_then_finish}),
+        metadata={"react": "planner"},
+    )
+
     with get_pattern_dir(_PATTERN_NAME) as pattern_dir:
         plan, registry = assemble_with_registry(str(_APP_DIR), str(pattern_dir), registry)
 

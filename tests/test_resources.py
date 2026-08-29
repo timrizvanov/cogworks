@@ -13,8 +13,6 @@ from cogworks.patterns import get_pattern_dir
 BUNDLED_PATTERNS = [
     "best-of-n-pattern",
     "react-agent-pattern",
-    "retry-with-critique-pattern",
-    "self-consistency-pattern",
     "skeleton-pattern",
 ]
 

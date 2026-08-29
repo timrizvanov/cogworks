@@ -79,6 +79,15 @@ class ToolRegistry:
         """Return manifest/registration metadata for a component id."""
         return dict(self._metadata.get(component_id, {}))
 
+    def _build_factory_component(self, fn: Callable, factory_args: Any) -> Component:
+        """Create a registry-aware component from declarative factory arguments."""
+        if not isinstance(factory_args, dict):
+            raise TypeError("factory must be an object")
+        component = fn(self, **factory_args)
+        if not callable(component):
+            raise TypeError("factory entrypoint did not return a callable")
+        return component
+
     @staticmethod
     def _bind_component(
         component_id: str,
@@ -214,8 +223,10 @@ class ToolRegistry:
         """Register components declared in agents/*.yaml or tools/*.yaml.
 
         Each manifest's `entrypoint` is imported and registered under the
-        manifest's id. Manifests without an entrypoint only contribute metadata
-        (the id is expected to be registered by code, e.g. in graph.py).
+        manifest's id. A `factory` mapping invokes the entrypoint with this
+        registry and the mapping's keyword arguments before registration.
+        Manifests without an entrypoint only contribute metadata (the id is
+        expected to be registered by code, e.g. in graph.py).
 
         Args:
             manifests: id -> manifest dict.
@@ -237,6 +248,9 @@ class ToolRegistry:
                 continue
             try:
                 fn = self._import_entrypoint(entrypoint, base_dir=base_dir)
+                factory_args = manifest.get("factory")
+                if factory_args is not None:
+                    fn = self._build_factory_component(fn, factory_args)
             except (ImportError, ValueError, TypeError) as exc:
                 if strict:
                     raise

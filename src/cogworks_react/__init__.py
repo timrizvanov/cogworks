@@ -63,21 +63,34 @@ def register_react_components(
     registry: ToolRegistry,
     *,
     allowed: Iterable[str] | None = None,
+    calculator_alias: dict[str, str] | None = None,
+    exclude: Iterable[str] = (),
 ) -> ToolRegistry:
     """Register the ReAct components (planner, dispatcher, router, finalizer).
 
     The dispatcher is bound to `registry` so it can resolve tool ids the planner
     selects at runtime. `allowed`, if given, restricts which tool ids may be
     called (a safety boundary).
+
+    `exclude` skips pre-registering the listed ids here, so assembly's own
+    `load_from_manifests` registers them from their agents/orchestration/tools
+    manifests
+    instead — the only way a component's manifest (e.g. a planner's `model:`
+    binding) reaches it, since a code-registered id keeps its registration-time
+    metadata even once the manifest is loaded.
     """
-    registry.register(PLANNER_ID, react_planner, metadata={"react": "planner"})
-    registry.register(
-        DISPATCH_ID,
-        make_dispatcher(registry, allowed=allowed),
-        metadata={"react": "dispatcher"},
-    )
-    registry.register(ROUTER_ID, react_router, metadata={"react": "router"})
-    registry.register(FINALIZE_ID, react_finalizer, metadata={"react": "finalizer"})
+    if PLANNER_ID not in exclude:
+        registry.register(PLANNER_ID, react_planner, metadata={"react": "planner"})
+    if DISPATCH_ID not in exclude:
+        registry.register(
+            DISPATCH_ID,
+            make_dispatcher(registry, allowed=allowed, calculator_alias=calculator_alias),
+            metadata={"react": "dispatcher"},
+        )
+    if ROUTER_ID not in exclude:
+        registry.register(ROUTER_ID, react_router, metadata={"react": "router"})
+    if FINALIZE_ID not in exclude:
+        registry.register(FINALIZE_ID, react_finalizer, metadata={"react": "finalizer"})
     return registry
 
 

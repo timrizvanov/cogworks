@@ -128,13 +128,36 @@ def _coerce_to_dict(raw: str | dict[str, Any]) -> dict[str, Any]:
 
     try:
         data = json.loads(text)
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise MalformedActionError(
-            f"planner output is not valid JSON: {exc}", payload=raw
-        ) from exc
+    except json.JSONDecodeError as exc:
+        data = _extract_embedded_json_object(text)
+        if data is None:
+            raise MalformedActionError(
+                f"planner output is not valid JSON: {exc}", payload=raw
+            ) from exc
 
     if not isinstance(data, dict):
         raise MalformedActionError(
             "planner output JSON must be an object", payload=data
         )
     return data
+
+
+def _extract_embedded_json_object(text: str) -> dict[str, Any] | None:
+    """Best-effort extraction of the last JSON object embedded in free text."""
+    decoder = json.JSONDecoder()
+    last_obj: dict[str, Any] | None = None
+    last_contract_obj: dict[str, Any] | None = None
+
+    for i, ch in enumerate(text):
+        if ch != "{":
+            continue
+        try:
+            obj, _ = decoder.raw_decode(text[i:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            last_obj = obj
+            if "action" in obj or "final_answer" in obj:
+                last_contract_obj = obj
+
+    return last_contract_obj or last_obj

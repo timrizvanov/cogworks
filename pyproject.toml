@@ -12,8 +12,7 @@ license = { text = "MIT" }
 authors = [{ name = "Agentic AI Pattern" }]
 keywords = ["agentic", "orchestration", "langgraph", "pattern", "plug-and-play"]
 
-# Core is framework-agnostic and has NO hard runtime dependencies.
-# Manifests are YAML/JSON; PyYAML is the only base need.
+# PyYAML parses the manifests. Runtime adapters and model clients are optional.
 dependencies = [
     "pyyaml>=6.0",
 ]
@@ -28,7 +27,6 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.5",
 ]
-# The demo renderer uses rich for a polished terminal view. Core never needs it.
 demo = [
     "rich>=13.0",
 ]
@@ -37,17 +35,6 @@ demo = [
 # deterministic client when the SDK is absent.
 gateway = [
     "openai>=1.0",
-]
-# Deps for the standalone examples under examples/. These are apps built ON
-# cogworks; the core never imports them. Each example documents which extra it
-# needs. Install only the one you want, e.g. `pip install -e ".[otel-example]"`.
-otel-example = [
-    "opentelemetry-sdk>=1.20",
-    "opentelemetry-api>=1.20",
-]
-service-example = [
-    "fastapi>=0.110",
-    "uvicorn>=0.27",
 ]
 
 [project.scripts]

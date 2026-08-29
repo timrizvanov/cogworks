@@ -1,10 +1,10 @@
-# router.yaml — the ReAct loop guard (selector slot).
+# router.yaml — the ReAct loop control component.
 #
 # Enforces the iteration cap and routes 'act' (keep reasoning) vs. 'finish'.
 
 id: react.router
 name: ReAct Router
-kind: tool
+kind: orchestration
 
 entrypoint: cogworks_react.router:react_router
 

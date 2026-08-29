@@ -3,7 +3,17 @@
 from __future__ import annotations
 
 from cogworks_react.contracts import Action, FinalAnswer
-from cogworks_react.planner import react_planner
+from cogworks_react.planner import _tools_block, react_planner
+
+
+def test_tools_block_uses_manifest_tools_by_default():
+    config = {
+        "_component": {
+            "manifest": {"tools": ["calc.add", "calc.mul"]}
+        }
+    }
+
+    assert _tools_block({}, config) == "Available tools:\n- calc.add\n- calc.mul"
 
 
 def test_planner_emits_action_and_routes_act():
@@ -45,6 +55,30 @@ def test_planner_malformed_model_output_records_error():
     assert patch["route"] == "act"
     assert patch["pending_action"] is None
     assert patch["errors"][-1]["type"] == "malformed_action"
+
+
+def test_planner_manifest_fallback_handles_model_connection_failure(monkeypatch):
+    class FailingClient:
+        def generate(self, *, system_prompt, user_input):
+            raise ConnectionError("local model unavailable")
+
+    monkeypatch.setattr(
+        "cogworks_react.planner.resolve_model_client",
+        lambda model: FailingClient(),
+    )
+    config = {
+        "_component": {
+            "manifest": {"strategy": {"fallback": "demo_chain_v1"}}
+        }
+    }
+
+    patch = react_planner({"input": "add 2 and 3"}, config)
+
+    assert patch["route"] == "act"
+    assert patch["pending_action"] == {
+        "tool": "calc.add",
+        "arguments": {"a": 2, "b": 3},
+    }
 
 
 def test_planner_bad_plan_fn_return_records_error():

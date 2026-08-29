@@ -14,11 +14,16 @@ the same Plan, which is what makes the pattern framework-agnostic.
 from __future__ import annotations
 
 import argparse
+import json
+import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .loader import LoadedPattern, load_app, validate
+from .loader import LoadedPattern, get_app_pattern_name, load_app, validate
 from .tool_registry import ToolRegistry
+
+OnNode = Callable[[dict[str, Any]], None]
 
 
 @dataclass
@@ -59,11 +64,19 @@ def build_plan(loaded: LoadedPattern, registry: ToolRegistry) -> Plan:
     selector stages into dynamic routing, and app.yaml slot fills into
     per-node config.
     """
-    plan = Plan(metadata={"contracts_version": loaded.pattern.get("contracts_version")})
+    plan = Plan(
+        metadata={
+            "contracts_version": loaded.pattern.get("contracts_version"),
+            "runtime": loaded.app.get("runtime", "inprocess"),
+        }
+    )
 
     # app.yaml slot fills override the workflow's default component per stage id,
     # so the same skeleton runs different concrete agents/tools per app.
     fills: dict[str, Any] = loaded.app.get("fills", {})
+    app_settings = loaded.app.get("settings", {})
+    if not isinstance(app_settings, dict):
+        app_settings = {}
 
     for stage in loaded.workflow.get("stages", []):
         stage_id = stage["id"]
@@ -78,7 +91,7 @@ def build_plan(loaded: LoadedPattern, registry: ToolRegistry) -> Plan:
             id=stage_id,
             component_id=component_id,
             kind=stage.get("kind", "task"),
-            config={**trace_config, **stage_config},
+            config={**app_settings, **trace_config, **stage_config},
         )
         plan.nodes[node.id] = node
         if node.kind == "terminal":
@@ -169,8 +182,9 @@ def assemble_with_registry(
         raise ValueError("Manifest validation failed:\n  - " + "\n  - ".join(errors))
 
     registry = registry or ToolRegistry()
-    # Load both agent and tool components; code-registered ids win over manifest
-    # entrypoints (skip_existing=True), so graph.py registrations are respected.
+    # Load agent, orchestration, and tool components; code-registered ids win
+    # over manifest entrypoints (skip_existing=True), so graph.py registrations
+    # are respected.
     # File-path entrypoints resolve relative to the app dir. Import failures are
     # collected (not raised) so assembly stays resilient — unresolved ids simply
     # run as stub-trace nodes on the in-process runtime.
@@ -178,6 +192,7 @@ def assemble_with_registry(
 
     base = Path(app_dir).resolve()
     registry.load_from_manifests(loaded.agents, base_dir=base)
+    registry.load_from_manifests(loaded.orchestration, base_dir=base)
     registry.load_from_manifests(loaded.tools, base_dir=base)
 
     # Provide built-in `pattern.*` defaults (selector/finalize/passthrough) for
@@ -200,9 +215,10 @@ def run(
     pattern_dir: str,
     state: dict[str, Any],
     *,
-    runtime: str = "inprocess",
+    runtime: str | None = None,
     config: dict[str, Any] | None = None,
     registry: ToolRegistry | None = None,
+    on_node: OnNode | None = None,
 ) -> dict[str, Any]:
     """Assemble and execute a pattern on the chosen runtime.
 
@@ -214,8 +230,9 @@ def run(
         The final state dict.
     """
     plan, registry = assemble_with_registry(app_dir, pattern_dir, registry)
+    selected_runtime = runtime or plan.metadata.get("runtime", "inprocess")
 
-    if runtime == "langgraph":
+    if selected_runtime == "langgraph":
         from .langgraph_runtime import LangGraphRuntime, is_available
 
         if is_available():
@@ -225,14 +242,173 @@ def run(
 
     from .execution import InProcessRuntime
 
-    return InProcessRuntime(plan, registry).run(dict(state), config or {})
+    return InProcessRuntime(plan, registry, on_node=on_node).run(dict(state), config or {})
 
 
-def main(argv: list[str] | None = None) -> int:
-    """CLI entry point (see pyproject [project.scripts])."""
-    import json
-    from contextlib import ExitStack
+def _build_rich_console():
+    try:
+        from rich.console import Console as RichConsole
+    except ImportError:  # pragma: no cover - optional dependency path
+        return None
+    return RichConsole(file=sys.stderr, force_terminal=True, soft_wrap=True)
 
+
+def _format_args(arguments: dict[str, Any]) -> str:
+    if not arguments:
+        return ""
+    return ", ".join(f"{k}={v}" for k, v in arguments.items())
+
+
+def _extract_action(record: dict[str, Any], outputs: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    pending = outputs.get("pending_action")
+    if isinstance(pending, dict) and pending.get("tool"):
+        return str(pending["tool"]), dict(pending.get("arguments") or {})
+
+    inputs = record.get("inputs")
+    state_in = inputs.get("state") if isinstance(inputs, dict) else None
+    pending = state_in.get("pending_action") if isinstance(state_in, dict) else None
+    if isinstance(pending, dict) and pending.get("tool"):
+        return str(pending["tool"]), dict(pending.get("arguments") or {})
+    return None
+
+
+def _extract_observation(outputs: dict[str, Any]) -> dict[str, Any] | None:
+    observations = outputs.get("observations")
+    if not isinstance(observations, list) or not observations:
+        return None
+    last = observations[-1]
+    return last if isinstance(last, dict) else None
+
+
+@dataclass
+class _TraceView:
+    idx: int
+    node: str
+    component: str
+    kind: str
+    status: str
+    failure_detail: str | None
+    action: tuple[str, dict[str, Any]] | None
+    observation: dict[str, Any] | None
+    route: str | None
+
+
+def _trace_view(record: dict[str, Any], idx: int) -> _TraceView:
+    outputs = record.get("outputs")
+    outputs = outputs if isinstance(outputs, dict) else {}
+    failure = record.get("failure")
+    detail = None
+    if isinstance(failure, dict):
+        detail = str(failure.get("message") or failure.get("type") or failure)
+    elif failure:
+        detail = str(failure)
+
+    route = outputs.get("route")
+    return _TraceView(
+        idx=idx,
+        node=str(record.get("node", "?")),
+        component=str(record.get("component", "?")),
+        kind=str(record.get("kind") or "task"),
+        status="ERROR" if failure else "OK",
+        failure_detail=detail,
+        action=_extract_action(record, outputs),
+        observation=_extract_observation(outputs),
+        route=route if isinstance(route, str) else None,
+    )
+
+
+class _LiveTracePrinter:
+    def __init__(self, console: Any | None) -> None:
+        self.console = console
+        self.step = 0
+
+    def __call__(self, record: dict[str, Any]) -> None:
+        self.step += 1
+        view = _trace_view(record, self.step)
+        if self.console is None:
+            self._print_plain(view)
+            return
+        self._print_rich(view)
+
+    @staticmethod
+    def _plain_summary(view: _TraceView) -> str:
+        line = (
+            f"[{view.idx:02d}] {view.node} ({view.kind}) "
+            f"-> {view.component} [{view.status}]"
+        )
+        if view.failure_detail:
+            line += f" {view.failure_detail}"
+        return line
+
+    @staticmethod
+    def _plain_observation(observation: dict[str, Any]) -> str:
+        tool = observation.get("tool", "?")
+        ok = bool(observation.get("ok", False))
+        content = observation.get("content") if ok else observation.get("error")
+        result_status = "OK" if ok else "ERROR"
+        return f"{tool} -> {content} [{result_status}]"
+
+    def _print_plain(self, view: _TraceView) -> None:
+        print(self._plain_summary(view), file=sys.stderr, flush=True)
+        if view.action is not None:
+            tool, arguments = view.action
+            print(f"     act: {tool}({_format_args(arguments)})", file=sys.stderr, flush=True)
+        if view.observation is not None:
+            print(
+                f"     observe: {self._plain_observation(view.observation)}",
+                file=sys.stderr,
+                flush=True,
+            )
+        if view.route is not None:
+            print(f"     route: {view.route}", file=sys.stderr, flush=True)
+
+    def _print_rich(self, view: _TraceView) -> None:
+        status_style = "bold red" if view.status == "ERROR" else "bold green"
+        line = (
+            f"[dim][{view.idx:02d}][/dim] "
+            f"[bold cyan]{view.node}[/bold cyan] "
+            f"[magenta]({view.kind})[/magenta] "
+            f"[dim]->[/dim] "
+            f"[white]{view.component}[/white] "
+            f"[{status_style}][{view.status}][/{status_style}]"
+        )
+        if view.failure_detail:
+            line += f" [red]{view.failure_detail}[/red]"
+        self.console.print(line, highlight=False, soft_wrap=True)
+        self._print_rich_details(view)
+
+    def _print_rich_details(self, view: _TraceView) -> None:
+        if view.action is not None:
+            tool, arguments = view.action
+            self.console.print(
+                f"     [dim]act[/dim]: [yellow]{tool}[/yellow]({_format_args(arguments)})",
+                highlight=False,
+                soft_wrap=True,
+            )
+        if view.observation is not None:
+            tool = view.observation.get("tool", "?")
+            ok = bool(view.observation.get("ok", False))
+            content = view.observation.get("content") if ok else view.observation.get("error")
+            result_status = "[bold green][OK][/bold green]" if ok else "[bold red][ERROR][/bold red]"
+            self.console.print(
+                f"     [dim]observe[/dim]: [yellow]{tool}[/yellow] -> {content} {result_status}",
+                highlight=False,
+                soft_wrap=True,
+            )
+        if view.route is not None:
+            self.console.print(
+                f"     [dim]route[/dim]: [cyan]{view.route}[/cyan]",
+                highlight=False,
+                soft_wrap=True,
+            )
+
+
+def _make_live_trace_printer() -> OnNode:
+    """Return a compact stderr printer for per-node progress."""
+    return _LiveTracePrinter(_build_rich_console())
+
+
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cogworks", description=__doc__)
     parser.add_argument(
         "--app",
@@ -247,8 +423,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--runtime",
         choices=["inprocess", "langgraph"],
-        default="inprocess",
-        help="which runtime to execute the plan on",
+        default=None,
+        help="which runtime to execute the plan on (defaults to app.yaml)",
     )
     parser.add_argument(
         "--input",
@@ -276,55 +452,129 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="after running, print the captured per-node trace as JSON to stderr.",
     )
-    args = parser.parse_args(argv)
+    parser.add_argument(
+        "--trace-live",
+        action="store_true",
+        help="stream one line per executed node to stderr while running.",
+    )
+    parser.add_argument(
+        "--output",
+        choices=["json", "result", "text", "none"],
+        default="json",
+        help=(
+            "stdout format: full final state JSON ('json'), compact result JSON "
+            "('result'), plain result text ('text'), or no stdout output ('none')."
+        ),
+    )
+    return parser
 
-    # Resolve app/pattern folders. An omitted argument falls back to a bundled
-    # package resource; an explicit argument is treated as a filesystem path.
-    # Bundled resources are materialized inside an ExitStack whose contexts stay
-    # open through assembly/execution (dynamic imports read from these paths).
-    with ExitStack() as stack:
-        if args.app is not None:
-            app_dir = args.app
-        else:
-            from .apps import get_app_template_dir
 
-            app_dir = str(stack.enter_context(get_app_template_dir()))
+def _resolve_app_pattern_paths(args: argparse.Namespace, stack: Any) -> tuple[str, str]:
+    if args.app is not None:
+        app_dir = args.app
+    else:
+        from .apps import get_app_template_dir
 
-        if args.pattern is not None:
-            pattern_dir = args.pattern
-        else:
-            from .patterns import get_pattern_dir
+        app_dir = str(stack.enter_context(get_app_template_dir()))
 
-            pattern_dir = str(stack.enter_context(get_pattern_dir("skeleton-pattern")))
+    if args.pattern is not None:
+        pattern_dir = args.pattern
+    else:
+        from .patterns import get_pattern_dir
 
-        if args.visualize:
-            plan = assemble(app_dir, pattern_dir)
-            print(plan_to_mermaid(plan) if args.visualize == "mermaid" else plan_to_dot(plan))
-            return 0
+        pattern_name = get_app_pattern_name(app_dir)
+        pattern_dir = str(stack.enter_context(get_pattern_dir(pattern_name)))
 
-        if args.assemble_only:
-            plan = assemble(app_dir, pattern_dir)
-            print(f"Assembled plan: entry={plan.entry!r}, nodes={list(plan.nodes)}")
-            for edge in plan.edges:
-                cond = f"  when: {edge.condition}" if edge.condition else ""
-                print(f"  edge: {edge.source} -> {edge.target}{cond}")
-            return 0
+    return app_dir, pattern_dir
 
-        if args.state:
-            state = json.loads(args.state)
-        else:
-            state = {"input": args.input if args.input is not None else "hello pattern"}
 
-        final = run(app_dir, pattern_dir, state, runtime=args.runtime)
+def _print_assembled_plan(plan: Plan) -> None:
+    print(f"Assembled plan: entry={plan.entry!r}, nodes={list(plan.nodes)}")
+    for edge in plan.edges:
+        cond = f"  when: {edge.condition}" if edge.condition else ""
+        print(f"  edge: {edge.source} -> {edge.target}{cond}")
 
-    if args.trace_json:
-        import sys
 
-        trace = final.get("_trace", [])
-        print(json.dumps(trace, indent=2, default=str), file=sys.stderr)
+def _initial_state(args: argparse.Namespace) -> dict[str, Any]:
+    if args.state:
+        return json.loads(args.state)
+    return {"input": args.input if args.input is not None else "hello pattern"}
 
+
+def _execute_with_live_trace(
+    args: argparse.Namespace,
+    app_dir: str,
+    pattern_dir: str,
+    state: dict[str, Any],
+) -> dict[str, Any]:
+    plan, registry = assemble_with_registry(app_dir, pattern_dir)
+    selected_runtime = args.runtime or plan.metadata.get("runtime", "inprocess")
+    if selected_runtime != "inprocess":
+        print(
+            "note: --trace-live runs on inprocess runtime for live callbacks "
+            f"(requested runtime={selected_runtime})",
+            file=sys.stderr,
+        )
+
+    from .execution import InProcessRuntime
+
+    return InProcessRuntime(
+        plan,
+        registry,
+        on_node=_make_live_trace_printer(),
+    ).run(state, {})
+
+
+def _emit_output(final: dict[str, Any], mode: str) -> None:
+    if mode == "none":
+        return
+    if mode == "text":
+        result_text = final.get("result")
+        print("" if result_text is None else str(result_text))
+        return
+    if mode == "result":
+        print(json.dumps({"result": final.get("result")}, indent=2, default=str))
+        return
     print(json.dumps(final, indent=2, default=str))
-    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point (see pyproject [project.scripts])."""
+    from contextlib import ExitStack
+
+    args = _build_parser().parse_args(argv)
+
+    try:
+        with ExitStack() as stack:
+            app_dir, pattern_dir = _resolve_app_pattern_paths(args, stack)
+
+            if args.visualize:
+                plan = assemble(app_dir, pattern_dir)
+                print(plan_to_mermaid(plan) if args.visualize == "mermaid" else plan_to_dot(plan))
+                return 0
+
+            if args.assemble_only:
+                _print_assembled_plan(assemble(app_dir, pattern_dir))
+                return 0
+
+            state = _initial_state(args)
+            if args.trace_live:
+                final = _execute_with_live_trace(args, app_dir, pattern_dir, state)
+            else:
+                final = run(app_dir, pattern_dir, state, runtime=args.runtime)
+
+        if args.trace_json:
+            trace = final.get("_trace", [])
+            print(json.dumps(trace, indent=2, default=str), file=sys.stderr)
+
+        _emit_output(final, args.output)
+        return 0
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:  # noqa: BLE001
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

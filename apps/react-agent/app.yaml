@@ -12,9 +12,9 @@ pattern: react-agent-pattern
 # Bind each pattern slot to a concrete component id.
 fills:
   planner: react.planner       # -> agents/planner.yaml  (the "Reason" step)
-  dispatch: react.dispatch     # -> tools/dispatch.yaml   (the "Act" step)
-  selector: react.router       # -> tools/router.yaml     (loop guard)
-  finalize: react.finalize     # -> tools/finalize.yaml   (terminal)
+  dispatch: react.dispatch     # -> orchestration/dispatch.yaml   (the "Act" step)
+  selector: react.router       # -> orchestration/router.yaml     (loop guard)
+  finalize: react.finalize     # -> orchestration/finalize.yaml   (terminal)
 
 runtime: langgraph
 

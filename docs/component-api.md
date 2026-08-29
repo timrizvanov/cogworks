@@ -1,6 +1,7 @@
 # Component API
 
-Every pluggable piece in this pattern - agents, tools, selectors, finalizers -
+Every pluggable piece in this pattern, including agents, tools, selectors, and
+finalizers,
 shares **one contract**. That single contract lets you add and remove
 components while the runtime stays fixed.
 
@@ -20,8 +21,9 @@ def component(state: dict, config: dict) -> dict:
 - `state` - the current run state. On the first node it satisfies
   `schemas/input.schema.json`; by the terminal node it should satisfy
   `schemas/output.schema.json`.
-- `config` - merged run configuration: `app.yaml -> settings` plus the stage's
-  own `config` block.
+- `config` - merged configuration. Precedence from lowest to highest is
+  call-time run config, `app.yaml -> settings`, trace metadata, then the stage's
+  `config` block.
 - **return value** - a dict that is merged (`state.update(patch)`) into the
   state. Return `{}` or `None` to make no change.
 
@@ -38,12 +40,26 @@ runtimes.
 | `selector` | `selector`        | Choose the next branch (dynamic routing).       |
 | `terminal` | `terminal`        | Final stage; its output is the run result.      |
 
-`agent` and `tool` are both *task* components at runtime - the distinction is
+`agent` and `tool` are both *task* components at runtime. The distinction is
 declarative (for prompts, model bindings, tool exposure), not structural.
 
 ## Registering a component
 
-Components are looked up by a **stable string id** in the `ToolRegistry`.
+Assembly loads component entrypoints from manifests and registers each callable
+under its stable string id:
+
+```yaml
+id: search.web
+name: Web Search
+kind: tool
+entrypoint: graph.py:web_search
+```
+
+File entrypoints resolve relative to the app directory. Dotted Python
+entrypoints such as `package.module:function` are also supported.
+
+Programmatic registration remains available for tests, temporary overrides,
+and hot-swapping:
 
 ```python
 from cogworks.tool_registry import ToolRegistry
@@ -58,16 +74,20 @@ def web_search(state, config):
 registry.register("search.web", web_search)
 ```
 
-Re-registering the same id **hot-swaps** the component - the basis of
+Re-registering the same id **hot-swaps** the component. This is the basis of
 plug-and-play.
 
 ## How ids connect to manifests
 
 ```
-workflow.yaml   stage.component: pattern.task     ─┐
-app.yaml        fills.task:      agent.template     ├─ all resolve to ids in
-agents/*.yaml   id:              agent.template     │  the ToolRegistry
-tools/*.yaml    id:              tool.template     ─┘
+workflow.yaml       stage.component: pattern.task
+app.yaml            fills.task:      agent.template
+agents/*.yaml       id:              agent.template
+orchestration/*.yaml id:             control.router
+tools/*.yaml        id:              tool.template
+              │
+              ▼
+            ToolRegistry ids
 ```
 
 The engine resolves each stage's bound id against the registry to get the
@@ -76,12 +96,14 @@ trace entry and keeps running (scaffold behavior).
 
 ## Adding a new component (plug)
 
-1. Implement the callable in your app's `graph.py` (or any importable module).
+1. Implement the callable in your app's `graph.py` or another importable module.
 2. Add a manifest under `agents/` or `tools/` with a unique `id` and
    `entrypoint`.
-3. Register the id (`registry.register("my.id", my_fn)`), or rely on
-   `ToolRegistry.load_from_manifests` once entrypoint-loading is implemented.
-4. Reference the id from a workflow stage and/or an `app.yaml` slot fill.
+3. Reference the id from a workflow stage or an `app.yaml` slot fill.
+
+`assemble_with_registry` loads manifests from `agents/`, `orchestration/`, and
+`tools/` before it builds the Plan. Programmatic registration is only needed
+when an application intentionally overrides that assembly path.
 
 ## Removing a component (unplug)
 
@@ -98,19 +120,19 @@ The engine compiles manifests into a runtime-independent `Plan`
 - `langgraph_runtime.LangGraphRuntime` - optional; compiles the Plan onto a
   LangGraph `StateGraph`.
 
-This is why the pattern is **framework-agnostic**: components and manifests
-describe only ids and contracts, staying neutral to any specific orchestration
-framework.
+This keeps components and manifests focused on ids and contracts. Runtime
+adapters consume the resulting Plan.
 
 ## ReAct components (`cogworks_react`)
 
 The optional `cogworks_react` layer adds ReAct ("Reason + Act") on top of
 the neutral core. Its four components follow the **same** `(state, config) ->
 patch` contract as everything else - they just agree on a small set of
-well-known state keys (see the ReAct state contract in the README). The core
+well-known state keys (see the ReAct state contract in
+[`guides.md`](guides.md#react-state-contract)). The core
 stays independent of this package.
 
-Register them all with one helper:
+For programmatic assembly, register them with one helper:
 
 ```python
 from cogworks_react import register_react_components
@@ -128,14 +150,16 @@ planner selects that is not in the list.
 def react_planner(state: dict, config: dict) -> dict: ...
 ```
 
-- Reads `state["input"]` and the `messages` scratchpad, plus
-  `state["available_tools"]` (or `config["available_tools"]`).
+- Reads `state["input"]` and the `messages` scratchpad. Tool descriptions come
+  from `state["available_tools"]`, `config["available_tools"]`, or the planner
+  manifest's `tools` list, in that precedence order.
 - Produces the next step by either calling a supplied
   `config["plan_fn"](state, config) -> Action | FinalAnswer`, or prompting the
   model resolved from the agent manifest's `model:` block and parsing its text.
-  A `model.provider: gateway` (alias `litellm`) block routes that call through
-  an OpenAI-compatible proxy (e.g. LiteLLM), where `name` is a capability alias
-  (e.g. `fast`, `reasoning`) rather than a vendor model id. See
+  A `model.provider: gateway` (alias `litellm`) block routes that call to an
+  OpenAI-compatible endpoint. The endpoint can be Ollama directly or a gateway
+  such as LiteLLM. With a gateway, `name` can be a capability alias such as
+  `fast` or `reasoning`. See
   [`guides.md`](guides.md#model-provider-manifests).
 - **Patch on an action:** `{"pending_action": {...}, "route": "act", "messages": [...], "iteration": n}`.
 - **Patch on a final answer:** `{"final_answer": "...", "route": "finish", "pending_action": None, "messages": [...]}`.
@@ -143,15 +167,22 @@ def react_planner(state: dict, config: dict) -> dict: ...
   `errors`, clears `pending_action`, and stays on `route="act"` so the loop
   keeps running and can recover on the next turn.
 
-The model contract the planner parses:
+The model contract the planner parses uses one of these JSON objects:
 
 ```json
-{"action": {"tool": "<id>", "arguments": { }}}   // -> Action
-{"final_answer": "<text>"}                        // -> FinalAnswer
+{"action": {"tool": "<id>", "arguments": {}}}
 ```
 
-`parse_planner_output` also tolerates ```json fences and coerces non-string
-final answers to JSON.
+```json
+{"final_answer": "<text>"}
+```
+
+`parse_planner_output` tolerates JSON fences, extracts a contract object from
+mixed model text, and coerces non-string final answers to JSON.
+
+When the planner manifest sets `strategy.fallback: demo_chain_v1`, malformed
+output and provider invocation failures use the deterministic arithmetic demo
+chain. This strategy is specific to the bundled demonstration app.
 
 ### `react.dispatch` - the "act" step
 
@@ -224,18 +255,20 @@ subclassing `ReActError` and serializable via `.to_dict()`:
 
 ### Extending / swapping ReAct components
 
-Because every piece is a registry id, you customize by re-registering:
+Because every piece is a registry id, you customize by changing its manifest
+entrypoint or slot fill:
 
-- **Different reasoning:** register your own `react.planner` (a new prompt, a
-  native tool-calling model, or a rule-based brain). The example app does this
-  with a deterministic `demo_plan` for offline runs.
-- **Different dispatch policy:** build a dispatcher with a tighter allow-list,
-  or wrap `make_dispatcher` to add logging/caching.
-- **Different loop policy:** register your own `react.router` for token budgets,
-  wall-clock caps, or convergence checks.
-- **Different output shaping:** register your own `react.finalize` to match a
-  richer `output.schema.json`.
+- **Different reasoning:** point `react.planner` at a new planner and declare
+  its prompt and model in the agent manifest. The example app enables a
+  deterministic fallback through planner manifest strategy
+  (`strategy.fallback: demo_chain_v1`) for offline resilience.
+- **Different dispatch policy:** update the dispatch manifest factory with a
+  tighter allow-list or a different dispatcher entrypoint.
+- **Different loop policy:** point the router manifest at a component that
+  enforces token budgets, wall-clock caps, or convergence checks.
+- **Different output shaping:** point the finalizer manifest at a component
+  that matches a richer `output.schema.json`.
 
 The ReAct **pattern** (bundled as `cogworks/patterns/react-agent-pattern/`) and
-its `conditional_edges` are unchanged by any of these swaps - only the bound
+its `conditional_edges` are unchanged by these swaps. Only the bound
 component ids change.

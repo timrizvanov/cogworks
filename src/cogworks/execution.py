@@ -62,6 +62,64 @@ class InProcessRuntime:
                 return edge.target
         return fallback
 
+    @staticmethod
+    def _record_from_patch(node_id: str, component_id: str, kind: str, patch: Any) -> dict[str, Any]:
+        record: dict[str, Any] = {
+            "node": node_id,
+            "component": component_id,
+            "kind": kind,
+            "failure": None,
+        }
+        if not isinstance(patch, dict):
+            return record
+
+        trace = patch.get("_trace")
+        if isinstance(trace, list) and trace:
+            last = trace[-1]
+            if isinstance(last, dict) and last.get("node") == node_id:
+                return last
+
+        record["outputs"] = {k: v for k, v in patch.items() if k != "_trace"}
+        return record
+
+    def _execute_registered_node(
+        self,
+        node: Any,
+        state: dict[str, Any],
+        config: dict[str, Any],
+    ) -> dict[str, Any]:
+        component = self.registry.get(node.component_id)
+        patch = component(state, {**config, **node.config})
+        if patch:
+            state.update(patch)
+        return self._record_from_patch(node.id, node.component_id, node.kind, patch)
+
+    @staticmethod
+    def _execute_missing_node(node: Any, state: dict[str, Any]) -> dict[str, Any]:
+        clean_state = {k: v for k, v in state.items() if k != "_trace"}
+        record = {
+            "node": node.id,
+            "component": node.component_id,
+            "kind": node.kind,
+            "inputs": {"state": clean_state, "config": dict(node.config)},
+            "outputs": {},
+            "tokens": {},
+            "latency_ms": 0.0,
+            "failure": {"type": "MissingComponent", "message": "stub"},
+        }
+        state.setdefault("_trace", []).append(record)
+        return record
+
+    def _execute_node(
+        self,
+        node: Any,
+        state: dict[str, Any],
+        config: dict[str, Any],
+    ) -> dict[str, Any]:
+        if self.registry.has(node.component_id):
+            return self._execute_registered_node(node, state, config)
+        return self._execute_missing_node(node, state)
+
     def run(self, state: dict[str, Any], config: dict[str, Any] | None = None) -> dict[str, Any]:
         """Execute the plan and return the final state.
 
@@ -79,31 +137,7 @@ class InProcessRuntime:
             if node is None:
                 raise KeyError(f"Plan references unknown node '{current}'")
 
-            if self.registry.has(node.component_id):
-                component = self.registry.get(node.component_id)
-                patch = component(state, {**config, **node.config})
-                if patch:
-                    state.update(patch)
-                record: dict[str, Any] = {
-                    "node": node.id,
-                    "component": node.component_id,
-                    "kind": node.kind,
-                    "failure": None,
-                }
-            else:
-                # Scaffold behavior: record that we would have run this node.
-                clean_state = {k: v for k, v in state.items() if k != "_trace"}
-                record = {
-                    "node": node.id,
-                    "component": node.component_id,
-                    "kind": node.kind,
-                    "inputs": {"state": clean_state, "config": dict(node.config)},
-                    "outputs": {},
-                    "tokens": {},
-                    "latency_ms": 0.0,
-                    "failure": {"type": "MissingComponent", "message": "stub"},
-                }
-                state.setdefault("_trace", []).append(record)
+            record = self._execute_node(node, state, config)
 
             if self.on_node is not None:
                 self.on_node(record)

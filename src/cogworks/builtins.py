@@ -1,7 +1,7 @@
 """builtins.py — default components the runtime provides out of the box.
 
 These fill the `pattern.*` slot defaults so a pattern is runnable even before an
-app supplies its own agents/tools. Every one follows the standard component
+app supplies its own agents/orchestration/tools. Every one follows the standard component
 contract: (state, config) -> state patch. Apps override any of these by binding
 the same slot to their own component id in app.yaml.
 

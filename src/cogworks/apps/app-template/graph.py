@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from cogworks.engine import assemble
+from cogworks.loader import get_app_pattern_name
 from cogworks.model_provider import resolve_model_client
 from cogworks.patterns import get_pattern_dir
 from cogworks.tool_registry import ToolRegistry
@@ -56,7 +57,7 @@ def template_agent(state: dict[str, Any], config: dict[str, Any]) -> dict[str, A
     }
 
 
-def template_tool(state: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+def template_tool(state: dict[str, Any], _config: dict[str, Any]) -> dict[str, Any]:
     """Finalize stage (tool): promote the draft to the final result."""
     result = state.get("draft", state.get("input", ""))
     patch: dict[str, Any] = {"result": result}
@@ -102,7 +103,8 @@ def build_graph():
     registry = build_registry()
     # assemble() reads all manifests eagerly, so the bundled pattern context only
     # needs to stay open for the duration of assembly.
-    with get_pattern_dir("skeleton-pattern") as pattern_dir:
+    pattern_name = get_app_pattern_name(_APP_DIR)
+    with get_pattern_dir(pattern_name) as pattern_dir:
         plan = assemble(str(_APP_DIR), str(pattern_dir), registry=registry)
 
     from cogworks.langgraph_runtime import LangGraphRuntime, is_available
@@ -120,8 +122,3 @@ def build_graph():
             return runtime.run(dict(state), config or {})
 
     return _App()
-
-
-if __name__ == "__main__":
-    app = build_graph()
-    print(app.invoke({"input": "hello pattern"}))

@@ -1,0 +1,30 @@
+# dispatch.yaml — the ReAct "Act" control component.
+#
+# The factory receives Cogworks' registry during assembly so it can resolve the
+# tool selected by the planner at runtime.
+
+id: react.dispatch
+name: ReAct Dispatcher
+kind: orchestration
+
+entrypoint: cogworks_react.dispatcher:make_dispatcher
+
+factory:
+  allowed:
+    - calc.add
+    - calc.mul
+    - text.echo
+  calculator_alias:
+    add: calc.add
+    plus: calc.add
+    multiply: calc.mul
+    mul: calc.mul
+    times: calc.mul
+
+returns:
+  type: object
+  properties:
+    observations:
+      type: array
+    route:
+      type: string

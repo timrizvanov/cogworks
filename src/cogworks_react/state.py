@@ -16,8 +16,7 @@ Well-known keys
     route           str            'act' | 'finish' — drives conditional edges
     errors          list[dict]     structured ReActError records
 
-Routes are intentionally the *only* control signal the pattern's conditional
-edges read, mirroring how `retry-with-critique` uses `state.route`.
+Routes are the control signal read by the pattern's conditional edges.
 """
 
 from __future__ import annotations

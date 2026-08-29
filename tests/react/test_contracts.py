@@ -38,6 +38,28 @@ def test_parse_strips_code_fence():
     assert step.content == "wrapped"
 
 
+def test_parse_embedded_trailing_final_answer_json():
+    mixed = (
+        "Action: {'tool': 'calculator', 'arguments': {'operation': 'multiply', 'numbers': [5, 4]}}\n"
+        "Observation: {'tool': 'calc.multiply', 'content': {'product': 20.0}, 'ok': True, 'error': None}\n"
+        '{"final_answer": "20"}'
+    )
+    step = parse_planner_output(mixed)
+    assert isinstance(step, FinalAnswer)
+    assert step.content == "20"
+
+
+def test_parse_embedded_trailing_action_json():
+    mixed = (
+        "Reasoning notes before JSON output\n"
+        '{"action": {"tool": "calc.mul", "arguments": {"a": 5, "b": 4}}}'
+    )
+    step = parse_planner_output(mixed)
+    assert isinstance(step, Action)
+    assert step.tool == "calc.mul"
+    assert step.arguments == {"a": 5, "b": 4}
+
+
 def test_action_defaults_empty_arguments():
     step = parse_planner_output({"action": {"tool": "text.echo"}})
     assert isinstance(step, Action)

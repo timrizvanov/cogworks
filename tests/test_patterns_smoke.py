@@ -1,14 +1,7 @@
-"""Smoke tests over every bundled pattern.
+"""Smoke tests over the reusable deterministic patterns.
 
-Guarantees that each of the five shipped patterns is live wiring, not dead
-weight: each one assembles from real manifests and executes on the in-process
-runtime without raising, and its task stage actually runs. Patterns that
-terminate on their own (skeleton) additionally produce a `result`; the loop
-strategies (best-of-n, retry-with-critique, self-consistency) are run under a
-step cap and asserted to iterate their task/evaluator stages.
-
-If a pattern ever stops being drivable, this test fails loudly — the plan's
-"test-or-cut" contract for orphaned surface.
+The skeleton and best-of-n patterns assemble from real manifests and execute on
+the in-process runtime. The ReAct pattern has its own end-to-end test suite.
 """
 
 from __future__ import annotations
@@ -22,11 +15,7 @@ from cogworks.patterns import get_pattern_dir
 
 # All patterns share the skeleton slot shape (selector/task/evaluator/finalize),
 # so the bundled app-template can fill and drive every one of them.
-LOOP_PATTERNS = [
-    "best-of-n-pattern",
-    "retry-with-critique-pattern",
-    "self-consistency-pattern",
-]
+LOOP_PATTERNS = ["best-of-n-pattern"]
 ALL_PATTERNS = ["skeleton-pattern", *LOOP_PATTERNS]
 
 

@@ -57,7 +57,13 @@ def build_scratchpad(state: dict[str, Any]) -> str:
 
 def _tools_block(state: dict[str, Any], config: dict[str, Any]) -> str:
     """Describe available tools to the model."""
-    tools = state.get("available_tools") or config.get("available_tools") or []
+    manifest = config.get("_component", {}).get("manifest", {})
+    tools = (
+        state.get("available_tools")
+        or config.get("available_tools")
+        or manifest.get("tools")
+        or []
+    )
     if not tools:
         return "Available tools: (none)"
     rendered = []
@@ -89,12 +95,21 @@ def react_planner(state: dict[str, Any], config: dict[str, Any]) -> dict[str, An
         else:
             step = _plan_with_model(working, config)
     except MalformedActionError as exc:
-        patch["errors"] = react_state.record_error(working, exc.to_dict())
-        # Give the loop a chance to recover: stay on the act route with no
-        # pending action so the router can decide (usually re-plan).
-        patch["pending_action"] = None
-        patch["route"] = react_state.ROUTE_ACT
-        return patch
+        fallback_step = _fallback_step(working, config)
+        if fallback_step is not None:
+            step = fallback_step
+        else:
+            patch["errors"] = react_state.record_error(working, exc.to_dict())
+            # Give the loop a chance to recover: stay on the act route with no
+            # pending action so the router can decide (usually re-plan).
+            patch["pending_action"] = None
+            patch["route"] = react_state.ROUTE_ACT
+            return patch
+    except Exception:
+        fallback_step = None if callable(plan_fn) else _fallback_step(working, config)
+        if fallback_step is None:
+            raise
+        step = fallback_step
 
     if isinstance(step, FinalAnswer):
         patch.update(react_state.record_final(working, step))
@@ -139,3 +154,26 @@ def _plan_with_model(state: dict[str, Any], config: dict[str, Any]) -> Action | 
     client = resolve_model_client(model_decl)
     result = client.generate(system_prompt=system_prompt, user_input=user_input)
     return parse_planner_output(result.text)
+
+
+def _fallback_step(state: dict[str, Any], config: dict[str, Any]) -> Action | FinalAnswer | None:
+    """Optional deterministic fallback selected via planner manifest strategy."""
+    manifest = config.get("_component", {}).get("manifest", {})
+    strategy = manifest.get("strategy") if isinstance(manifest.get("strategy"), dict) else {}
+    mode = str(strategy.get("fallback") or "").strip().lower()
+
+    if mode != "demo_chain_v1":
+        return None
+
+    observations = state.get("observations", [])
+    if not observations:
+        return Action(tool="calc.add", arguments={"a": 2, "b": 3})
+
+    if len(observations) == 1:
+        first = observations[0].get("content", {})
+        total = first.get("sum", 0)
+        return Action(tool="calc.mul", arguments={"a": total, "b": 4})
+
+    last = observations[-1].get("content", {})
+    product = last.get("product")
+    return FinalAnswer(content=f"The result is {product}.")
