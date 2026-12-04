@@ -21,3 +21,10 @@ env/
 .DS_Store
 .vscode/
 .codegraph/
+
+# Secrets and credentials, never commit these
+.env
+.env.*
+credentials.json
+*.pem
+*.key
